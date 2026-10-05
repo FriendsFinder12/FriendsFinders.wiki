@@ -268,63 +268,9 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 
 ### 5.1 Diagrama de infraestructura
 
-```mermaid
-flowchart TB
-  user([👤 Usuario<br/>Navegador / Móvil])
+> Diagrama generado a partir de [`Friend-finder_architecture.drawio`](https://github.com/sebastian0023/FriendsFinders/blob/develop/generated-diagrams/Friend-finder_architecture.drawio) con iconos oficiales de AWS.
 
-  subgraph edge[Entrega del frontend]
-    cf[CloudFront<br/>+ OAC]
-    s3fe[(S3<br/>frontend<br/>index.html)]
-  end
-
-  subgraph auth[Identidad]
-    cog[Cognito User Pool<br/>+ Hosted UI<br/>clients web / mobile]
-  end
-
-  subgraph api[API Gateway v2]
-    ws[WebSocket API<br/>$connect · $disconnect<br/>location.update · friends.refresh]
-    http[HTTP API<br/>JWT authorizer]
-  end
-
-  subgraph compute[AWS Lambda · Node.js 20]
-    wsh[websocket-handler]
-    rest[rest-handler]
-    fan[fanout-handler]
-  end
-
-  subgraph data[Datos]
-    users[(DynamoDB<br/>Users)]
-    conn[(DynamoDB<br/>Connections<br/>GSI userId-index · TTL · Streams)]
-    fr[(DynamoDB<br/>FriendRequests<br/>GSI toUserId / fromUserId)]
-    s3pp[(S3<br/>profile-pictures)]
-  end
-
-  ssm[[SSM Parameter Store<br/>5 parámetros]]
-  cw[CloudWatch<br/>Logs + Alarmas]
-  iam{{IAM roles<br/>uno por Lambda}}
-
-  user -->|HTTPS| cf --> s3fe
-  user -->|OAuth code flow| cog
-  user -->|WSS + token| ws
-  user -->|HTTPS + Bearer| http
-  http -. valida JWT .-> cog
-  ws --> wsh
-  http --> rest
-  wsh -. JWKS .-> cog
-  wsh --> conn
-  wsh --> users
-  rest --> users
-  rest --> fr
-  rest --> conn
-  rest --> s3pp
-  user -. PUT URL prefirmada .-> s3pp
-  conn == DynamoDB Streams ==> fan
-  fan --> users
-  fan -->|PostToConnection| ws
-  wsh & rest & fan -.-> ssm
-  wsh & rest & fan -.-> cw
-  iam -.-> compute
-```
+![Diagrama de infraestructura AWS — Nearby Friends](Friend-finder_architecture.png)
 
 ### 5.2 Inventario de recursos
 
