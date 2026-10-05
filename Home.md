@@ -497,32 +497,6 @@ gitGraph
 
 Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curso). Los hitos 1–3 ya están en gran parte implementados en el repositorio; el plan los trata como verificación/cierre y concentra el trabajo nuevo en pruebas, Docker, CI y documentación.
 
-```mermaid
-gantt
-  title Plan de trabajo — Nearby Friends
-  dateFormat  YYYY-MM-DD
-  axisFormat  Sem %W
-  section M1 Base y datos
-  Setup, tipos, utilidades        :done, m1a, 2026-10-05, 4d
-  Terraform: DynamoDB, SSM, Cognito :done, m1b, after m1a, 3d
-  section M2 Backend
-  websocket-handler               :done, m2a, 2026-10-12, 4d
-  rest-handler                    :done, m2b, after m2a, 3d
-  section M3 Tiempo real y frontend
-  fanout-handler + Streams        :done, m3a, 2026-10-19, 3d
-  Frontend SPA + radar            :done, m3b, after m3a, 4d
-  section M4 Calidad
-  Pruebas unitarias               :active, m4a, 2026-10-26, 4d
-  Pruebas de propiedades          :m4b, after m4a, 3d
-  section M5 DevOps
-  Dockerfile + Docker Hub         :m5a, 2026-11-02, 3d
-  CI: tests + build + deploy      :m5b, after m5a, 4d
-  section M6 Cierre
-  Wiki, PDF, diagramas            :m6a, 2026-11-09, 3d
-  Demo y entrega                  :milestone, m6b, 2026-11-13, 1d
-```
-
-> Las fechas son ilustrativas (semana del 5 de octubre de 2026 como inicio); deben ajustarse al calendario real.
 
 | Sprint | Hito | Entregable | Responsable (rol) |
 |---|---|---|---|
