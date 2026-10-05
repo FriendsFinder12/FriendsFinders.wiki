@@ -270,7 +270,7 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 
 > Diagrama generado a partir de [`Friend-finder_architecture.drawio`](https://github.com/sebastian0023/FriendsFinders/blob/develop/generated-diagrams/Friend-finder_architecture.drawio) con iconos oficiales de AWS.
 
-![Diagrama de infraestructura AWS — Nearby Friends](Friend-finder_architecture.png)
+![Diagrama de infraestructura AWS — Nearby Friends](Friend-finder_architecture.svg)
 
 ### 5.2 Inventario de recursos
 
