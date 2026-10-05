@@ -617,14 +617,4 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 
 ---
 
-## 13. Entregables
-
-| Entregable | Formato | Destino |
-|---|---|---|
-| Presentación del proyecto | **PDF** | Entrega del curso |
-| Presentación del proyecto | **Markdown (MD)** | Wiki de GitHub (`Home.md`) |
-| Plan de proyecto | **GitHub Project Board** | Pestaña *Projects* del repositorio, con issues vinculados |
-
----
-
 *Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (Dockerfile, pruebas, pasos extra de CI, fechas) aún no existen en el repositorio.*
