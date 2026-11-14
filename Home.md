@@ -19,13 +19,13 @@ El proyecto está inspirado en el capítulo 18 de *System Design Interview – V
 
 | # | Funcionalidad | Descripción |
 |---|---|---|
-| 1 | Autenticación | Registro / inicio de sesión con Amazon Cognito (hosted UI en web, SDK en móvil). El `sub` de Cognito es el `userId`. |
+| 1 | Autenticación | Amazon Cognito: crear cuenta con nombre, confirmar con código por correo, iniciar sesión (hosted UI o formularios propios de la página) y recuperar la contraseña. El `sub` de Cognito es el `userId`. |
 | 2 | Ubicación en tiempo real | Conexión WebSocket persistente; el cliente envía `location.update` cada ~30 s. |
 | 3 | Amigos cercanos | Lista con distancia en vivo y marca de tiempo de la última actualización. |
 | 4 | Mapa radar | Pestaña *Map* dibujada con `<canvas>` (amigos por distancia y rumbo), sin servicios de mapas externos. |
-| 5 | Descubrimiento | Búsqueda de desconocidos *discoverable* ordenados por cercanía. |
+| 5 | Descubrimiento | Búsqueda de desconocidos *discoverable* ordenados por cercanía, consultando solo las celdas de una cuadrícula de 0.1° (`geoCell`) en vez de escanear la tabla. |
 | 6 | Solicitudes de amistad | Enviar, aceptar o rechazar. Los amigos se agregan solo por este flujo. |
-| 7 | Perfil | Nombre visible, bandera *discoverable* y foto de perfil (subida directa a S3 con URL prefirmada). |
+| 7 | Perfil | Nombre visible (obligatorio para usar la app), bandera *discoverable* y foto de perfil (subida directa a S3 con URL prefirmada). |
 | 8 | Configuración dinámica | Radio, TTL, intervalo y límites en AWS SSM Parameter Store. |
 | 9 | Limpieza automática | TTL de DynamoDB elimina conexiones inactivas (10 min). |
 
@@ -34,7 +34,8 @@ El proyecto está inspirado en el capítulo 18 de *System Design Interview – V
 - **3 Lambdas consolidadas** (`websocket-handler`, `rest-handler`, `fanout-handler`) → menos *cold starts* y despliegue más simple.
 - **Sin VPC / sin NAT Gateway / sin Redis** → ahorro de ~$32–$80+ al mes; DynamoDB (con ubicación embebida + TTL) reemplaza al caché Redis.
 - **DynamoDB Streams** dispara el *fan-out*: al cambiar la ubicación de un usuario, se calcula la distancia (Haversine, R = 3958.8 mi) y se empuja el dato a sus amigos conectados.
-- **Amigos embebidos en `Users`** (`friendIds`, `friendshipDates`) → una sola `GetItem` por consulta.
+- **Amistades en su propia tabla `Friendships`** (un ítem por dirección, creados o borrados en una sola transacción DynamoDB) → los perfiles se leen pequeños, no hay límite de tamaño por usuario y los cambios concurrentes no se pisan.
+- **Índice de cuadrícula `geoCell`** en `Connections` → `/nearby-strangers` consulta solo las celdas que pueden contener a alguien dentro del radio.
 - **Terraform como única herramienta de IaC**, estado remoto en S3 + bloqueo en DynamoDB, CI/CD con GitHub Actions y OIDC (sin llaves estáticas).
 
 **Alcance y fuera de alcance**
@@ -85,6 +86,7 @@ class RestHandler {
   -handleNearbyFriends(event)
   -handleNearbyStrangers(event)
   -getAuthUserId(event) string
+  -requireProfile(event)
 }
 
 class FanoutHandler {
@@ -110,6 +112,17 @@ class MessageUtils {
   +buildInitResponse(friends) InitResponseMessage
 }
 
+class GeoCells {
+  <<module>>
+  +cellOf(lat, lng) string
+  +cellsAround(lat, lng, radiusMiles) string[]
+}
+
+class ProfileValidation {
+  <<module>>
+  +validateProfileUpdate(body, userId) ProfileValidationResult
+}
+
 class Config {
   <<module>>
   +getConfig() AppConfig
@@ -122,15 +135,16 @@ class DynamoClient {
   +getConnection(id)
   +getConnectionsByUserId(userId)
   +updateConnectionLocation(...)
-  +batchGetConnections(ids)
   +getActiveConnections()
+  +getConnectionsNear(...)
   +getUser(userId)
   +putUser(profile)
   +updateUser(userId, updates)
   +getFriends(userId)
-  +putFriendship(userId, friendId)
-  +deleteFriendship(userId, friendId)
   +getFriendCount(userId)
+  +areFriends(userId, friendId) boolean
+  +createFriendship(...) CreateFriendshipResult
+  +removeFriendship(userId, friendId)
   +putFriendRequest(req)
   +getFriendRequest(id)
   +getFriendRequestsByToUser(userId)
@@ -154,8 +168,6 @@ class UserProfile {
   +profilePictureKey string?
   +discoverable boolean
   +createdAt string
-  +friendIds string[]?
-  +friendshipDates Map?
 }
 class ConnectionRecord {
   +connectionId string
@@ -201,6 +213,9 @@ WebSocketHandler ..> DynamoClient
 WebSocketHandler ..> ApiGwClient
 RestHandler ..> Distance
 RestHandler ..> Config
+RestHandler ..> GeoCells
+RestHandler ..> ProfileValidation
+WebSocketHandler ..> GeoCells
 RestHandler ..> DynamoClient
 RestHandler ..> S3Client
 FanoutHandler ..> Distance
@@ -249,7 +264,7 @@ WebSocketHandler ..> NearbyFriendEntry
 | Seguridad | Amazon Cognito (OAuth 2.0 code flow), `jsonwebtoken` + `jwks-rsa` |
 | Cómputo | AWS Lambda (3 funciones, 256 MB, timeout 30 s) |
 | API | API Gateway v2 — WebSocket API y HTTP API (autorizador JWT) |
-| Datos | Amazon DynamoDB (3 tablas, *on-demand*, Streams, TTL) |
+| Datos | Amazon DynamoDB (4 tablas, *on-demand*, Streams, TTL) |
 | Archivos | Amazon S3 (fotos de perfil, hosting del frontend) + CloudFront (OAC) |
 | Configuración | AWS SSM Parameter Store |
 | Observabilidad | CloudWatch Logs y alarmas de errores por Lambda |
@@ -257,7 +272,7 @@ WebSocketHandler ..> NearbyFriendEntry
 | Build | `esbuild` (`scripts/build.js` → `dist/*.zip`) |
 | IaC | Terraform 1.9 (módulos), estado remoto S3 + tabla de bloqueo DynamoDB |
 | CI/CD | GitHub Actions + OIDC (sin llaves estáticas) |
-| Pruebas | Jest + ts-jest (unitarias), fast-check (propiedades, ≥ 100 iteraciones) |
+| Pruebas | Jest + ts-jest (unitarias), fast-check (propiedades, ≥ 100 iteraciones), `aws-sdk-client-mock` y `jsdom` (la página real contra una API simulada) |
 | Contenedores | Docker + Docker Hub (entorno reproducible de desarrollo/CI — ver §8) |
 
 ---
@@ -279,7 +294,7 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 | Cognito | 1 User Pool, 1 dominio hosted UI, 2 app clients (web, mobile) |
 | API Gateway v2 | 1 WebSocket API + stage + 4 rutas; 1 HTTP API + stage + autorizador JWT + 12 rutas |
 | Lambda | 3 funciones, 1 *event source mapping* (Streams → fanout), permisos de invocación |
-| DynamoDB | `Users`, `Connections` (GSI `userId-index`, TTL `expiresAt`, Streams `NEW_AND_OLD_IMAGES`), `FriendRequests` (GSI `toUserId`, `fromUserId`) |
+| DynamoDB | `Users`, `Friendships` (PK `userId`, SK `friendId`, GSI `friendId-index`), `Connections` (GSI `userId-index` y `geoCell-index`, TTL `expiresAt`, Streams `NEW_AND_OLD_IMAGES`), `FriendRequests` (GSI `toUserId`, `fromUserId`) |
 | S3 | Bucket de fotos (cifrado, acceso público bloqueado), bucket del frontend |
 | CloudFront | 1 distribución + Origin Access Control + política de bucket |
 | SSM | `/nearby-friends/search-radius-miles`, `inactivity-ttl-seconds`, `location-update-interval-seconds`, `max-friends`, `nearby-strangers-limit` |
@@ -346,7 +361,7 @@ flowchart TB
     subgraph region[us-east-1 — sin VPC]
       apigw[API Gateway WS + HTTP]
       lam[Lambdas nodejs20.x]
-      ddb[(DynamoDB ×3)]
+      ddb[(DynamoDB ×4)]
       s3[(S3 ×2)]
       cog[Cognito]
       ssm[SSM]
@@ -367,27 +382,21 @@ flowchart TB
 
 ## 7. Pruebas unitarias
 
-**Estado actual:** `jest.config.ts` y los scripts `test`, `test:unit` y `test:property` ya existen, pero el directorio `tests/` **todavía no está creado**; las pruebas están planificadas en `docs/specs/tasks.md`. Este proyecto las entrega como parte del plan.
+**Estado actual:** 22 suites y 670 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. Faltan el umbral de cobertura en `jest.config.ts` (#36) y ejecutar `type-check` y `npm test` en el workflow de CI (#39).
 
-**Herramientas:** Jest + ts-jest (unitarias), fast-check (propiedades, mínimo 100 ejecuciones), mocks de AWS SDK (`aws-sdk-client-mock` o `jest.mock`).
+**Herramientas:** Jest + ts-jest (unitarias), fast-check (propiedades, mínimo 100 ejecuciones), `aws-sdk-client-mock` para los envoltorios de `src/utils`, `jest.mock()` para los handlers y `jsdom` (serie 26) para abrir `frontend/index.html` contra una API simulada.
 
-**Estructura propuesta**
+**Estructura actual**
 
 ```
 tests/
-├── unit/
-│   ├── distance.test.ts
-│   ├── validation.test.ts
-│   ├── message-utils.test.ts
-│   ├── config.test.ts
-│   ├── websocket-handler.test.ts
-│   ├── rest-handler.test.ts
-│   └── fanout-handler.test.ts
-└── property/
-    ├── distance.property.test.ts
-    ├── validation.property.test.ts
-    ├── message.property.test.ts
-    └── ssm-config.property.test.ts
+├── unit/        distance, validation, message-utils, config, profile-validation, geo-cells,
+│                dynamo-client, s3-client, apigw-client, api-routes,
+│                websocket-handler, fanout-handler,
+│                rest-handler.friends / .nearby / .profiles
+├── property/    distance, validation, message, geo-cells, profile-validation
+├── frontend/    accounts (crear cuenta, código, contraseña), names (nombres, nunca ids)
+└── helpers/     page.ts, rest-events.ts
 ```
 
 **Casos principales**
@@ -395,12 +404,14 @@ tests/
 | Módulo | Pruebas |
 |---|---|
 | `distance` | Haversine = 0 para el mismo punto; ≈ distancia conocida (p. ej. NYC–LA ≈ 2445 mi); `isNearby` en el borde exacto del radio. **Propiedades:** no negativa, simétrica, identidad; clasificación coherente con la comparación de distancia. |
-| `validation` | Rechaza lat > 90 / < −90, lng > 180 / < −180, `NaN`, tipos incorrectos, timestamp ausente. **Propiedad:** acepta ⇔ rangos válidos. |
+| `validation` / `profile-validation` | Rechazan latitud o longitud fuera de rango, `NaN`, tipos incorrectos y nombre ausente o demasiado largo. **Propiedad:** aceptan ⇔ valores válidos. |
 | `message-utils` | `parseLocationUpdate` lanza ante JSON inválido; **propiedad:** serializar → parsear devuelve el mensaje original (round-trip). |
-| `config` | Usa valores por defecto si SSM falla o el parámetro no existe; convierte a número. |
+| `geo-cells` | **Propiedad:** todo punto dentro del radio cae en una celda que se consulta. |
+| `config` | Usa valores por defecto si SSM falla o el parámetro no existe, refresca la caché y valida los valores. |
 | `websocket-handler` | Rechaza token inválido (401); `$connect` guarda `expiresAt = now + TTL`; `location.update` inválido responde 400; `friends.refresh` devuelve solo amigos dentro del radio. |
-| `rest-handler` | 401 sin identidad; no permite solicitud a sí mismo ni duplicada; respeta `max-friends`; aceptar crea amistad bidireccional; strangers solo `discoverable` y ≤ límite; ruta desconocida → 404. |
+| `rest-handler` | 401 sin identidad; exige perfil con nombre; no permite solicitud a sí mismo ni duplicada; respeta `max-friends`; aceptar crea la amistad en ambos sentidos; strangers solo `discoverable` y ≤ límite; ruta desconocida → 404. |
 | `fanout-handler` | Ignora registros sin cambio de ubicación; no notifica a amigos fuera del radio; maneja `GoneException` (conexión caduca). |
+| Página web | Formulario de cuenta, confirmación con código, recuperación de contraseña, paso del nombre tras iniciar sesión y mensajes de error. |
 
 **Criterios de aceptación:** `npm test` en verde en CI en cada PR, cobertura ≥ 80 % en `src/utils` y ≥ 70 % global.
 
@@ -513,7 +524,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 |---|---|---|---|
 | Costos AWS inesperados | Baja | Media | Sin VPC/NAT/Redis; alarmas de presupuesto; `terraform destroy` tras la demo |
 | Despliegue roto por push a `main` | Media | Alta | Ramas protegidas, tests en CI, `terraform plan` en PR |
-| Desfase entre specs (`docs/specs`) y código (p. ej. 4 vs 3 tablas) | Media | Baja | Revisar docs en el hito M6 |
+| Desfase entre documentación y código | Media | Baja | Los documentos describen el sistema actual y se revisan en cada push (README, `docs/`, wiki, issues, roadmap y diagrama) |
 | Conexiones WebSocket obsoletas (`GoneException`) | Media | Media | Manejo explícito en `fanout-handler` + TTL |
 | Privacidad de la ubicación | Media | Alta | *Opt-in*, bandera `discoverable`, TTL de 10 min, solo coordenadas necesarias |
 
@@ -548,7 +559,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#8](https://github.com/sebastian0023/FriendsFinders/issues/8) | Implementar loader de configuración SSM con defaults | backend | 2 |
 | [#9](https://github.com/sebastian0023/FriendsFinders/issues/9) | Implementar `message-utils` (parse/build) | backend | 2 |
 | [#10](https://github.com/sebastian0023/FriendsFinders/issues/10) | Implementar `dynamo-client`, `s3-client`, `apigw-client` | backend | 5 |
-| [#11](https://github.com/sebastian0023/FriendsFinders/issues/11) | Terraform: tablas DynamoDB (Users, Connections, FriendRequests) | infra | 3 |
+| [#11](https://github.com/sebastian0023/FriendsFinders/issues/11) | Terraform: tablas DynamoDB (Users, Connections, FriendRequests; después Friendships y `geoCell-index`) | infra | 3 |
 | [#12](https://github.com/sebastian0023/FriendsFinders/issues/12) | Terraform: Cognito User Pool + clients web/mobile | infra | 3 |
 | [#13](https://github.com/sebastian0023/FriendsFinders/issues/13) | Terraform: parámetros SSM y buckets S3 | infra | 2 |
 | [#14](https://github.com/sebastian0023/FriendsFinders/issues/14) | Script de bootstrap del backend remoto de Terraform | devops | 2 |
@@ -606,7 +617,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 
 | # | Título | Etiquetas | Est. |
 |---|---|---|---|
-| [#44](https://github.com/sebastian0023/FriendsFinders/issues/44) | Alinear `docs/specs` con la implementación (3 tablas, sin Friendships) | docs | 2 |
+| [#44](https://github.com/sebastian0023/FriendsFinders/issues/44) | Alinear los documentos con la implementación (4 tablas, con Friendships) | docs | 2 |
 | [#45](https://github.com/sebastian0023/FriendsFinders/issues/45) | Redactar Wiki de GitHub (presentación del proyecto) | docs | 3 |
 | [#46](https://github.com/sebastian0023/FriendsFinders/issues/46) | Generar PDF de la presentación | docs | 1 |
 | [#47](https://github.com/sebastian0023/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) | docs | 2 |
