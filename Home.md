@@ -283,7 +283,7 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 
 ### 5.1 Diagrama de infraestructura
 
-> Diagrama generado a partir de [`Friend-finder_architecture.drawio`](https://github.com/sebastian0023/FriendsFinders/blob/develop/generated-diagrams/Friend-finder_architecture.drawio) con iconos oficiales de AWS.
+> Diagrama generado a partir de [`Friend-finder_architecture.drawio`](https://github.com/FriendsFinder12/FriendsFinders/blob/develop/generated-diagrams/Friend-finder_architecture.drawio) con iconos oficiales de AWS.
 
 ![Diagrama de infraestructura AWS — Nearby Friends](Friend-finder_architecture.png)
 
@@ -532,7 +532,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 
 ## 11. GitHub Project Board
 
-**Nombre:** `Nearby Friends — Roadmap` ([ver tablero](https://github.com/users/EmilioYbarra777/projects/2)) — GitHub Projects v2, vista *Board* + vista *Roadmap*.
+**Nombre:** `Nearby Friends — Roadmap` ([ver tablero](https://github.com/orgs/FriendsFinder12/projects/1)) — GitHub Projects v2, vista *Board* + vista *Roadmap*.
 
 **Columnas:** 📥 Backlog → 📋 Ready → 🚧 In Progress → 👀 In Review → ✅ Done
 
@@ -552,77 +552,77 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 
 | # | Título | Etiquetas | Est. |
 |---|---|---|---|
-| [#4](https://github.com/sebastian0023/FriendsFinders/issues/4) | Inicializar proyecto TypeScript (tsconfig strict, jest, esbuild) | backend, devops | 2 |
-| [#5](https://github.com/sebastian0023/FriendsFinders/issues/5) | Definir interfaces compartidas en `src/types/index.ts` | backend | 1 |
-| [#6](https://github.com/sebastian0023/FriendsFinders/issues/6) | Implementar `haversine` e `isNearby` | backend | 2 |
-| [#7](https://github.com/sebastian0023/FriendsFinders/issues/7) | Implementar `validateLocationUpdate` | backend | 1 |
-| [#8](https://github.com/sebastian0023/FriendsFinders/issues/8) | Implementar loader de configuración SSM con defaults | backend | 2 |
-| [#9](https://github.com/sebastian0023/FriendsFinders/issues/9) | Implementar `message-utils` (parse/build) | backend | 2 |
-| [#10](https://github.com/sebastian0023/FriendsFinders/issues/10) | Implementar `dynamo-client`, `s3-client`, `apigw-client` | backend | 5 |
-| [#11](https://github.com/sebastian0023/FriendsFinders/issues/11) | Terraform: tablas DynamoDB (Users, Connections, FriendRequests; después Friendships y `geoCell-index`) | infra | 3 |
-| [#12](https://github.com/sebastian0023/FriendsFinders/issues/12) | Terraform: Cognito User Pool + clients web/mobile | infra | 3 |
-| [#13](https://github.com/sebastian0023/FriendsFinders/issues/13) | Terraform: parámetros SSM y buckets S3 | infra | 2 |
-| [#14](https://github.com/sebastian0023/FriendsFinders/issues/14) | Script de bootstrap del backend remoto de Terraform | devops | 2 |
+| [#4](https://github.com/FriendsFinder12/FriendsFinders/issues/4) | Inicializar proyecto TypeScript (tsconfig strict, jest, esbuild) | backend, devops | 2 |
+| [#5](https://github.com/FriendsFinder12/FriendsFinders/issues/5) | Definir interfaces compartidas en `src/types/index.ts` | backend | 1 |
+| [#6](https://github.com/FriendsFinder12/FriendsFinders/issues/6) | Implementar `haversine` e `isNearby` | backend | 2 |
+| [#7](https://github.com/FriendsFinder12/FriendsFinders/issues/7) | Implementar `validateLocationUpdate` | backend | 1 |
+| [#8](https://github.com/FriendsFinder12/FriendsFinders/issues/8) | Implementar loader de configuración SSM con defaults | backend | 2 |
+| [#9](https://github.com/FriendsFinder12/FriendsFinders/issues/9) | Implementar `message-utils` (parse/build) | backend | 2 |
+| [#10](https://github.com/FriendsFinder12/FriendsFinders/issues/10) | Implementar `dynamo-client`, `s3-client`, `apigw-client` | backend | 5 |
+| [#11](https://github.com/FriendsFinder12/FriendsFinders/issues/11) | Terraform: tablas DynamoDB (Users, Connections, FriendRequests; después Friendships y `geoCell-index`) | infra | 3 |
+| [#12](https://github.com/FriendsFinder12/FriendsFinders/issues/12) | Terraform: Cognito User Pool + clients web/mobile | infra | 3 |
+| [#13](https://github.com/FriendsFinder12/FriendsFinders/issues/13) | Terraform: parámetros SSM y buckets S3 | infra | 2 |
+| [#14](https://github.com/FriendsFinder12/FriendsFinders/issues/14) | Script de bootstrap del backend remoto de Terraform | devops | 2 |
 
 ### M2 — Backend
 
 | # | Título | Etiquetas | Est. |
 |---|---|---|---|
-| [#15](https://github.com/sebastian0023/FriendsFinders/issues/15) | `websocket-handler`: `$connect` con verificación JWT vía JWKS | backend | 5 |
-| [#16](https://github.com/sebastian0023/FriendsFinders/issues/16) | `websocket-handler`: `$disconnect` y `friends.refresh` | backend | 2 |
-| [#17](https://github.com/sebastian0023/FriendsFinders/issues/17) | `websocket-handler`: `location.update` con validación y TTL | backend | 3 |
-| [#18](https://github.com/sebastian0023/FriendsFinders/issues/18) | `rest-handler`: CRUD de amigos (`GET`/`DELETE /friends`) | backend | 3 |
-| [#19](https://github.com/sebastian0023/FriendsFinders/issues/19) | `rest-handler`: solicitudes de amistad (crear, listar, aceptar, rechazar) | backend | 5 |
-| [#20](https://github.com/sebastian0023/FriendsFinders/issues/20) | `rest-handler`: perfil y URL prefirmada de foto | backend | 3 |
-| [#21](https://github.com/sebastian0023/FriendsFinders/issues/21) | `rest-handler`: `/nearby-friends` y `/nearby-strangers` | backend | 5 |
-| [#22](https://github.com/sebastian0023/FriendsFinders/issues/22) | Terraform: API Gateway (WebSocket + HTTP + autorizador JWT) | infra | 5 |
-| [#23](https://github.com/sebastian0023/FriendsFinders/issues/23) | Terraform: Lambdas, roles IAM de mínimo privilegio | infra | 5 |
+| [#15](https://github.com/FriendsFinder12/FriendsFinders/issues/15) | `websocket-handler`: `$connect` con verificación JWT vía JWKS | backend | 5 |
+| [#16](https://github.com/FriendsFinder12/FriendsFinders/issues/16) | `websocket-handler`: `$disconnect` y `friends.refresh` | backend | 2 |
+| [#17](https://github.com/FriendsFinder12/FriendsFinders/issues/17) | `websocket-handler`: `location.update` con validación y TTL | backend | 3 |
+| [#18](https://github.com/FriendsFinder12/FriendsFinders/issues/18) | `rest-handler`: CRUD de amigos (`GET`/`DELETE /friends`) | backend | 3 |
+| [#19](https://github.com/FriendsFinder12/FriendsFinders/issues/19) | `rest-handler`: solicitudes de amistad (crear, listar, aceptar, rechazar) | backend | 5 |
+| [#20](https://github.com/FriendsFinder12/FriendsFinders/issues/20) | `rest-handler`: perfil y URL prefirmada de foto | backend | 3 |
+| [#21](https://github.com/FriendsFinder12/FriendsFinders/issues/21) | `rest-handler`: `/nearby-friends` y `/nearby-strangers` | backend | 5 |
+| [#22](https://github.com/FriendsFinder12/FriendsFinders/issues/22) | Terraform: API Gateway (WebSocket + HTTP + autorizador JWT) | infra | 5 |
+| [#23](https://github.com/FriendsFinder12/FriendsFinders/issues/23) | Terraform: Lambdas, roles IAM de mínimo privilegio | infra | 5 |
 
 ### M3 — Tiempo real y frontend
 
 | # | Título | Etiquetas | Est. |
 |---|---|---|---|
-| [#24](https://github.com/sebastian0023/FriendsFinders/issues/24) | `fanout-handler` con DynamoDB Streams y `PostToConnection` | backend | 5 |
-| [#25](https://github.com/sebastian0023/FriendsFinders/issues/25) | Manejo de conexiones caducadas (`GoneException`) en fan-out | backend, bug | 2 |
-| [#26](https://github.com/sebastian0023/FriendsFinders/issues/26) | Frontend: login con Cognito hosted UI | frontend | 3 |
-| [#27](https://github.com/sebastian0023/FriendsFinders/issues/27) | Frontend: pestañas Friends, Discover, Requests, Profile | frontend | 5 |
-| [#28](https://github.com/sebastian0023/FriendsFinders/issues/28) | Frontend: radar `<canvas>` por distancia y rumbo | frontend | 5 |
-| [#29](https://github.com/sebastian0023/FriendsFinders/issues/29) | Terraform: S3 + CloudFront (OAC) + despliegue del frontend | infra | 3 |
-| [#30](https://github.com/sebastian0023/FriendsFinders/issues/30) | CloudWatch: log groups y alarmas de error | infra | 2 |
+| [#24](https://github.com/FriendsFinder12/FriendsFinders/issues/24) | `fanout-handler` con DynamoDB Streams y `PostToConnection` | backend | 5 |
+| [#25](https://github.com/FriendsFinder12/FriendsFinders/issues/25) | Manejo de conexiones caducadas (`GoneException`) en fan-out | backend, bug | 2 |
+| [#26](https://github.com/FriendsFinder12/FriendsFinders/issues/26) | Frontend: login con Cognito hosted UI | frontend | 3 |
+| [#27](https://github.com/FriendsFinder12/FriendsFinders/issues/27) | Frontend: pestañas Friends, Discover, Requests, Profile | frontend | 5 |
+| [#28](https://github.com/FriendsFinder12/FriendsFinders/issues/28) | Frontend: radar `<canvas>` por distancia y rumbo | frontend | 5 |
+| [#29](https://github.com/FriendsFinder12/FriendsFinders/issues/29) | Terraform: S3 + CloudFront (OAC) + despliegue del frontend | infra | 3 |
+| [#30](https://github.com/FriendsFinder12/FriendsFinders/issues/30) | CloudWatch: log groups y alarmas de error | infra | 2 |
 
 ### M4 — Calidad
 
 | # | Título | Etiquetas | Est. |
 |---|---|---|---|
-| [#31](https://github.com/sebastian0023/FriendsFinders/issues/31) | Pruebas unitarias: `distance`, `validation`, `message-utils`, `config` | testing | 3 |
-| [#32](https://github.com/sebastian0023/FriendsFinders/issues/32) | Pruebas de propiedades (fast-check ≥ 100 iteraciones) | testing | 5 |
-| [#33](https://github.com/sebastian0023/FriendsFinders/issues/33) | Pruebas unitarias de `websocket-handler` con mocks de AWS | testing | 5 |
-| [#34](https://github.com/sebastian0023/FriendsFinders/issues/34) | Pruebas unitarias de `rest-handler` con mocks de AWS | testing | 5 |
-| [#35](https://github.com/sebastian0023/FriendsFinders/issues/35) | Pruebas unitarias de `fanout-handler` | testing | 3 |
-| [#36](https://github.com/sebastian0023/FriendsFinders/issues/36) | Umbral de cobertura en Jest (≥ 80 % utils / ≥ 70 % global) | testing, devops | 1 |
+| [#31](https://github.com/FriendsFinder12/FriendsFinders/issues/31) | Pruebas unitarias: `distance`, `validation`, `message-utils`, `config` | testing | 3 |
+| [#32](https://github.com/FriendsFinder12/FriendsFinders/issues/32) | Pruebas de propiedades (fast-check ≥ 100 iteraciones) | testing | 5 |
+| [#33](https://github.com/FriendsFinder12/FriendsFinders/issues/33) | Pruebas unitarias de `websocket-handler` con mocks de AWS | testing | 5 |
+| [#34](https://github.com/FriendsFinder12/FriendsFinders/issues/34) | Pruebas unitarias de `rest-handler` con mocks de AWS | testing | 5 |
+| [#35](https://github.com/FriendsFinder12/FriendsFinders/issues/35) | Pruebas unitarias de `fanout-handler` | testing | 3 |
+| [#36](https://github.com/FriendsFinder12/FriendsFinders/issues/36) | Umbral de cobertura en Jest (≥ 80 % utils / ≥ 70 % global) | testing, devops | 1 |
 
 ### M5 — DevOps
 
 | # | Título | Etiquetas | Est. |
 |---|---|---|---|
-| [#37](https://github.com/sebastian0023/FriendsFinders/issues/37) | Crear `Dockerfile` (Node 20 + Terraform + AWS CLI) | devops | 3 |
-| [#38](https://github.com/sebastian0023/FriendsFinders/issues/38) | Publicar imagen en Docker Hub desde GitHub Actions | devops | 3 |
-| [#39](https://github.com/sebastian0023/FriendsFinders/issues/39) | Agregar `type-check` y `npm test` al workflow de CI | devops | 2 |
-| [#40](https://github.com/sebastian0023/FriendsFinders/issues/40) | Workflow de PR: `terraform fmt`/`validate`/`plan` | devops, infra | 3 |
-| [#41](https://github.com/sebastian0023/FriendsFinders/issues/41) | Configurar protección de ramas `main` y `develop` | devops | 1 |
-| [#42](https://github.com/sebastian0023/FriendsFinders/issues/42) | Plantilla de PR y de issues | docs | 1 |
-| [#43](https://github.com/sebastian0023/FriendsFinders/issues/43) | Presupuesto y alarma de costos en AWS | infra | 2 |
+| [#37](https://github.com/FriendsFinder12/FriendsFinders/issues/37) | Crear `Dockerfile` (Node 20 + Terraform + AWS CLI) | devops | 3 |
+| [#38](https://github.com/FriendsFinder12/FriendsFinders/issues/38) | Publicar imagen en Docker Hub desde GitHub Actions | devops | 3 |
+| [#39](https://github.com/FriendsFinder12/FriendsFinders/issues/39) | Agregar `type-check` y `npm test` al workflow de CI | devops | 2 |
+| [#40](https://github.com/FriendsFinder12/FriendsFinders/issues/40) | Workflow de PR: `terraform fmt`/`validate`/`plan` | devops, infra | 3 |
+| [#41](https://github.com/FriendsFinder12/FriendsFinders/issues/41) | Configurar protección de ramas `main` y `develop` | devops | 1 |
+| [#42](https://github.com/FriendsFinder12/FriendsFinders/issues/42) | Plantilla de PR y de issues | docs | 1 |
+| [#43](https://github.com/FriendsFinder12/FriendsFinders/issues/43) | Presupuesto y alarma de costos en AWS | infra | 2 |
 
 ### M6 — Cierre
 
 | # | Título | Etiquetas | Est. |
 |---|---|---|---|
-| [#44](https://github.com/sebastian0023/FriendsFinders/issues/44) | Alinear los documentos con la implementación (4 tablas, con Friendships) | docs | 2 |
-| [#45](https://github.com/sebastian0023/FriendsFinders/issues/45) | Redactar Wiki de GitHub (presentación del proyecto) | docs | 3 |
-| [#46](https://github.com/sebastian0023/FriendsFinders/issues/46) | Generar PDF de la presentación | docs | 1 |
-| [#47](https://github.com/sebastian0023/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) | docs | 2 |
-| [#48](https://github.com/sebastian0023/FriendsFinders/issues/48) | Demo end-to-end con dos usuarios y retrospectiva | docs | 3 |
-| [#49](https://github.com/sebastian0023/FriendsFinders/issues/49) | `terraform destroy` posterior a la entrega (control de costos) | infra | 1 |
+| [#44](https://github.com/FriendsFinder12/FriendsFinders/issues/44) | Alinear los documentos con la implementación (4 tablas, con Friendships) | docs | 2 |
+| [#45](https://github.com/FriendsFinder12/FriendsFinders/issues/45) | Redactar Wiki de GitHub (presentación del proyecto) | docs | 3 |
+| [#46](https://github.com/FriendsFinder12/FriendsFinders/issues/46) | Generar PDF de la presentación | docs | 1 |
+| [#47](https://github.com/FriendsFinder12/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) | docs | 2 |
+| [#48](https://github.com/FriendsFinder12/FriendsFinders/issues/48) | Demo end-to-end con dos usuarios y retrospectiva | docs | 3 |
+| [#49](https://github.com/FriendsFinder12/FriendsFinders/issues/49) | `terraform destroy` posterior a la entrega (control de costos) | infra | 1 |
 
 **Total:** 46 issues · ≈ 135 puntos de estimación.
 
