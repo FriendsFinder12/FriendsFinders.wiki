@@ -1,7 +1,7 @@
 # 📍 Nearby Friends — Propuesta de Proyecto
 
 **Ubicación en tiempo real entre amigos, 100 % serverless en AWS**
-Proyecto académico · Repositorio: `FriendsFinders` · Rama de trabajo: `develop`
+Proyecto académico · Repositorio: `FriendsFinders` · Ramas: `develop` (dev) y `production` (prod)
 
 ---
 
@@ -36,7 +36,8 @@ El proyecto está inspirado en el capítulo 18 de *System Design Interview – V
 - **DynamoDB Streams** dispara el *fan-out*: al cambiar la ubicación de un usuario, se calcula la distancia (Haversine, R = 3958.8 mi) y se empuja el dato a sus amigos conectados.
 - **Amistades en su propia tabla `Friendships`** (un ítem por dirección, creados o borrados en una sola transacción DynamoDB) → los perfiles se leen pequeños, no hay límite de tamaño por usuario y los cambios concurrentes no se pisan.
 - **Índice de cuadrícula `geoCell`** en `Connections` → `/nearby-strangers` consulta solo las celdas que pueden contener a alguien dentro del radio.
-- **Terraform como única herramienta de IaC**, estado remoto en S3 + bloqueo en DynamoDB, CI/CD con GitHub Actions y OIDC (sin llaves estáticas).
+- **Terraform como única herramienta de IaC**, con el estado y su bloqueo en HCP Terraform (un workspace por entorno). Dos entornos, `dev` y `prod`, son stacks separados construidos con el mismo código y solo difieren en configuración.
+- **CI/CD con GitHub Actions**: un push a `develop` despliega dev y un push a `production` despliega prod tras la aprobación de un revisor. AWS se accede por OIDC, con un rol por entorno y sin llaves de AWS guardadas.
 
 **Alcance y fuera de alcance**
 
@@ -267,11 +268,11 @@ WebSocketHandler ..> NearbyFriendEntry
 | Datos | Amazon DynamoDB (4 tablas, *on-demand*, Streams, TTL) |
 | Archivos | Amazon S3 (fotos de perfil, hosting del frontend) + CloudFront (OAC) |
 | Configuración | AWS SSM Parameter Store |
-| Observabilidad | CloudWatch Logs y alarmas de errores por Lambda |
+| Observabilidad | CloudWatch Logs (14 días en dev, 30 en prod) y alarmas de errores por Lambda; en prod, aviso por correo con SNS |
 | Frontend | HTML + CSS + JavaScript vanilla en un solo archivo, `<canvas>` para el radar |
 | Build | `esbuild` (`scripts/build.js` → `dist/*.zip`) |
-| IaC | Terraform 1.9 (módulos), estado remoto S3 + tabla de bloqueo DynamoDB |
-| CI/CD | GitHub Actions + OIDC (sin llaves estáticas) |
+| IaC | Terraform (módulos, `terraform/envs/` por entorno), estado y bloqueo en HCP Terraform (organización `nearbyfriends`, ejecución Local) |
+| CI/CD | GitHub Actions: `ci.yml` en cada PR y despliegue por entorno; OIDC con un rol por entorno (el token de HCP es el único secreto guardado) |
 | Pruebas | Jest + ts-jest (unitarias), fast-check (propiedades, ≥ 100 iteraciones), `aws-sdk-client-mock` y `jsdom` (la página real contra una API simulada) |
 | Contenedores | Docker + Docker Hub (entorno reproducible de desarrollo/CI — ver §8) |
 
@@ -298,9 +299,11 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 | S3 | Bucket de fotos (cifrado, acceso público bloqueado), bucket del frontend |
 | CloudFront | 1 distribución + Origin Access Control + política de bucket |
 | SSM | `/nearby-friends/search-radius-miles`, `inactivity-ttl-seconds`, `location-update-interval-seconds`, `max-friends`, `nearby-strangers-limit` |
-| IAM | 3 roles de ejecución con política de mínimo privilegio; proveedor OIDC de GitHub + rol de despliegue |
-| CloudWatch | 3 *log groups* y 3 alarmas de errores |
-| Backend Terraform | Bucket S3 de estado + tabla DynamoDB de bloqueo (`scripts/bootstrap-tf-backend.sh`) |
+| IAM | 3 roles de ejecución con política de mínimo privilegio; un rol de despliegue por entorno, que solo asumen los jobs de su GitHub Environment; un único proveedor OIDC de GitHub por cuenta (lo crea el stack dev) |
+| CloudWatch | 3 *log groups* y 3 alarmas de errores; en prod, un tema SNS con suscripción por correo (secreto `ALARM_EMAIL`) |
+| Estado de Terraform | HCP Terraform: organización `nearbyfriends`, workspaces `friendsfinders-dev` y `friendsfinders-prod` en modo de ejecución Local. No hay bucket de estado ni tabla de bloqueo |
+| Protecciones de prod | Con `environment = "prod"`: protección contra borrado y recuperación a un punto en el tiempo en las 4 tablas, protección del user pool de Cognito y versionado del bucket de fotos |
+| GitHub Environments | `develop` y `production`; `production` exige un revisor y solo acepta la rama `production`. Guardan `AWS_DEPLOY_ROLE_ARN` y los secretos `TF_TOKEN_APP_TERRAFORM_IO` y `ALARM_EMAIL` |
 
 ---
 
@@ -308,37 +311,34 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 
 ### 6.1 Pipeline de despliegue
 
+Dos ramas de larga vida, dos entornos. `main` no despliega.
+
 ```mermaid
 flowchart LR
-  dev([👩‍💻 Desarrollador]) -->|PR| develop[(rama develop)]
-  develop -->|Merge aprobado| main[(rama main)]
-  main -->|push dispara| gha
+  dev([👩‍💻 Desarrollador]) -->|PR + CI| develop[(rama develop)]
+  develop -->|push| gha_dev
+  develop -->|PR + CI| production[(rama production)]
+  production -->|push + aprobación| gha_prod
 
-  subgraph gha[GitHub Actions · ubuntu-latest]
+  subgraph gha_dev[Deploy dev · Environment develop]
     direction TB
-    a[checkout] --> b[setup-node 20 + npm ci]
-    b --> c[type-check + npm test]
-    c --> d[npm run build<br/>esbuild → dist/*.zip]
-    d --> e[configure-aws-credentials<br/>OIDC → asume rol]
-    e --> f[terraform init]
-    f --> g[terraform apply -auto-approve]
+    a1[type-check + tests + build] --> b1[OIDC → rol de dev]
+    b1 --> c1[terraform plan + apply<br/>workspace friendsfinders-dev]
   end
 
-  g --> aws
-
-  subgraph aws[AWS us-east-1]
+  subgraph gha_prod[Deploy production · Environment production]
     direction TB
-    st[(S3 tfstate +<br/>DynamoDB lock)]
-    l[Lambdas ×3]
-    inf[API GW · Cognito · DynamoDB<br/>S3 · SSM · CloudWatch]
-    fe[S3 frontend → CloudFront<br/>invalidación de caché]
+    a2[type-check + tests + build] --> b2[OIDC → rol de prod]
+    b2 --> c2[terraform plan + apply<br/>workspace friendsfinders-prod]
   end
 
-  g <--> st
-  g --> l & inf & fe
+  c1 --> awsdev[AWS: stack dev]
+  c2 --> awsprod[AWS: stack prod]
+  c1 <--> hcp[(HCP Terraform<br/>estado + bloqueo)]
+  c2 <--> hcp
 ```
 
-> El paso `type-check + npm test` es una **mejora propuesta**: el workflow actual (`deploy.yml`) solo ejecuta `npm ci`, `npm run build` y `terraform apply`.
+Cada pull request hacia `develop` o `production` ejecuta además [`ci.yml`](https://github.com/FriendsFinder12/FriendsFinders/blob/develop/.github/workflows/ci.yml): type-check, pruebas, build, `terraform fmt` y `terraform validate`. No ejecuta `terraform plan`, porque necesita el token de HCP y acceso a AWS, que solo tienen los jobs de despliegue. El revisor de `production` aprueba sin ver el plan; lo que llega a producción ya se desplegó antes en dev.
 
 ### 6.2 Diagrama de despliegue (nodos físicos/lógicos)
 
@@ -351,7 +351,10 @@ flowchart TB
     repo[Repositorio]
     runner[Runner Actions]
   end
-  subgraph dh[Docker Hub]
+  subgraph hcp[HCP Terraform]
+    st[(estado + bloqueo<br/>1 workspace por entorno)]
+  end
+  subgraph dh[Docker Hub · propuesto]
     img[(nearby-friends-dev:latest)]
   end
   subgraph aws[Cuenta AWS]
@@ -376,13 +379,14 @@ flowchart TB
   repo --> runner
   img -. imagen de build/test .-> runner
   runner -->|OIDC + Terraform| region
+  runner <--> st
 ```
 
 ---
 
 ## 7. Pruebas unitarias
 
-**Estado actual:** 22 suites y 670 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. Faltan el umbral de cobertura en `jest.config.ts` (#36) y ejecutar `type-check` y `npm test` en el workflow de CI (#39).
+**Estado actual:** 22 suites y 670 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue. Falta el umbral de cobertura en `jest.config.ts` (#36).
 
 **Herramientas:** Jest + ts-jest (unitarias), fast-check (propiedades, mínimo 100 ejecuciones), `aws-sdk-client-mock` para los envoltorios de `src/utils`, `jest.mock()` para los handlers y `jsdom` (serie 26) para abrir `frontend/index.html` contra una API simulada.
 
@@ -455,52 +459,38 @@ CMD ["npm", "test"]
 
 ## 9. Estrategia de ramas
 
-Se usa **Git Flow simplificado**, coherente con las ramas ya existentes (`main`, `develop`) y los PR `chore/...` vistos en el historial.
+Dos ramas de larga vida, cada una ligada a un entorno, más ramas cortas por cambio. `main` conserva el historial inicial y no despliega.
 
 ```mermaid
 gitGraph
-  commit id: "init"
+  commit id: "main (histórica)"
   branch develop
+  branch production
   checkout develop
-  commit id: "docs: specs"
-  branch feature/haversine-validation
-  commit id: "feat: distance"
-  commit id: "test: property"
+  branch feat/ejemplo
+  commit id: "feat: cambio atómico"
+  commit id: "docs: documenta el cambio"
   checkout develop
-  merge feature/haversine-validation
-  branch feature/websocket-handler
-  commit id: "feat: ws"
-  checkout develop
-  merge feature/websocket-handler
-  branch chore/docker
-  commit id: "chore: Dockerfile"
-  checkout develop
-  merge chore/docker
-  checkout main
-  merge develop tag: "v0.1.0"
-  branch hotfix/ttl-fix
-  commit id: "fix: ttl"
-  checkout main
-  merge hotfix/ttl-fix tag: "v0.1.1"
-  checkout develop
-  merge hotfix/ttl-fix
+  merge feat/ejemplo id: "PR → deploy dev"
+  checkout production
+  merge develop id: "PR → deploy prod"
 ```
 
 | Rama | Propósito | Origen → Destino | Reglas |
 |---|---|---|---|
-| `main` | Producción. **Cada push despliega a AWS** | — | Protegida; solo vía PR desde `develop`/`hotfix`; CI verde; 1 aprobación. |
-| `develop` | Integración | — | Protegida; solo vía PR; CI verde. |
-| `feature/<issue>-<desc>` | Nueva funcionalidad | `develop` → `develop` | Una por issue; se borra tras el merge. |
-| `fix/<issue>-<desc>` | Corrección no urgente | `develop` → `develop` | — |
+| `main` | Historia inicial; **no despliega** | — | Sin cambios por ahora |
+| `develop` | Integración. **Cada push despliega dev** | — | Solo vía PR con `ci.yml` en verde. Protección de ramas pendiente (#41) |
+| `production` | Producción. **Cada push despliega prod** tras la aprobación del revisor | `develop` → `production` | Solo vía PR desde `develop`; el Environment `production` solo acepta esta rama |
+| `feat/<desc>` · `fix/<desc>` | Funcionalidad o corrección | `develop` → `develop` | Un cambio por rama; se borra tras el merge |
 | `chore/<desc>` · `docs/<desc>` · `test/<desc>` | Mantenimiento, documentación, pruebas | `develop` → `develop` | — |
-| `hotfix/<desc>` | Error crítico en producción | `main` → `main` y `develop` | — |
+| `hotfix/<desc>` | Error crítico en producción | `production` → `production` y `develop` | — |
 
 **Convenciones**
 
-- **Commits:** Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
-- **Pull Requests:** plantilla con descripción, `Closes #N`, checklist (type-check, tests, `terraform plan`), mínimo una revisión.
-- **Versionado:** *tags* semánticos `vX.Y.Z` en `main`.
-- **Importante:** como `main` despliega automáticamente, nunca se hace *push* directo a `main`.
+- **Commits atómicos** y en formato Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`): una tarea lógica por commit, asunto de hasta 50 caracteres en imperativo y sin punto final, cuerpo a 72 columnas que explica qué cambia y por qué. El pie lleva `Closes #N` o `Refs #N`.
+- **Pull Requests:** la descripción incluye `Closes #N`. GitHub solo cierra y vincula el issue cuando el PR apunta a la rama por defecto (`main`), así que los issues de PRs hacia `develop` se cierran a mano tras el merge.
+- **Plantillas de PR y de issue:** pendientes (#42).
+- **Nunca** se reescribe el historial de una rama ya publicada.
 
 ---
 
@@ -515,7 +505,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 | 2 | **M2 — Backend** | `websocket-handler` y `rest-handler` completos | Backend |
 | 3 | **M3 — Tiempo real + UI** | `fanout-handler` con Streams; frontend con lista, radar, descubrir, solicitudes y perfil | Backend / Frontend |
 | 4 | **M4 — Calidad** | Suites unitarias y de propiedades; cobertura ≥ 80 % en utilidades | QA / Backend |
-| 5 | **M5 — DevOps** | Imagen en Docker Hub; pipeline con tests; protección de ramas | DevOps |
+| 5 | **M5 — DevOps** | Entornos dev y prod, estado en HCP, pipeline con pruebas y despliegue por rama (hecho); imagen en Docker Hub, protección de ramas, plantillas y presupuesto (pendiente) | DevOps |
 | 6 | **M6 — Cierre** | Wiki de GitHub, PDF, demo en vivo, retrospectiva | Todos |
 
 **Riesgos y mitigación**
@@ -523,7 +513,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|
 | Costos AWS inesperados | Baja | Media | Sin VPC/NAT/Redis; alarmas de presupuesto; `terraform destroy` tras la demo |
-| Despliegue roto por push a `main` | Media | Alta | Ramas protegidas, tests en CI, `terraform plan` en PR |
+| Despliegue roto por un push a `develop` o `production` | Media | Alta | `ci.yml` en cada PR, dev se despliega antes que prod, aprobación manual en `production`, protecciones de borrado en prod; protección de ramas pendiente (#41) |
 | Desfase entre documentación y código | Media | Baja | Los documentos describen el sistema actual y se revisan en cada push (README, `docs/`, wiki, issues, roadmap y diagrama) |
 | Conexiones WebSocket obsoletas (`GoneException`) | Media | Media | Manejo explícito en `fanout-handler` + TTL |
 | Privacidad de la ubicación | Media | Alta | *Opt-in*, bandera `discoverable`, TTL de 10 min, solo coordenadas necesarias |
@@ -536,13 +526,13 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 
 **Columnas:** 📥 Backlog → 📋 Ready → 🚧 In Progress → 👀 In Review → ✅ Done
 
-**Campos personalizados:** `Sprint` (iteración semanal), `Milestone` (M1–M6), `Prioridad` (P0/P1/P2), `Estimación` (1, 2, 3, 5, 8), `Área` (backend / frontend / infra / devops / docs / tests).
+**Campos:** `Status`, `Milestone` (M1–M6) y `Labels`. La estimación en puntos va en el cuerpo de cada issue.
 
-**Etiquetas:** `backend`, `frontend`, `infra`, `devops`, `testing`, `docs`, `bug`, `enhancement`, `P0`, `P1`, `P2`.
+**Etiquetas:** `backend`, `frontend`, `infra`, `devops`, `testing`, `docs`, `bug` y `enhancement`.
 
-**Automatizaciones:** issue nuevo → *Backlog*; PR abierto → *In Review*; PR fusionado / issue cerrado → *Done*.
+**Automatizaciones activas:** issue añadido → *Backlog*; PR vinculado a un issue → *In Review*; PR fusionado o issue cerrado → *Done*. Como los PR hacia `develop` no quedan vinculados al issue, el issue se cierra a mano tras el merge y entonces su tarjeta pasa a *Done*.
 
-**Estado inicial sugerido:** los issues de M1–M3 ya están implementados en el código y se cierran tras validar; M4–M6 inician en *Backlog / Ready*.
+**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes el umbral de cobertura (#36), Docker (#37, #38), el plan de Terraform en PR (#40), la protección de ramas (#41), las plantillas (#42), el presupuesto (#43) y el cierre del proyecto (M6).
 
 ## 12. Issues
 
@@ -607,8 +597,8 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 |---|---|---|---|
 | [#37](https://github.com/FriendsFinder12/FriendsFinders/issues/37) | Crear `Dockerfile` (Node 20 + Terraform + AWS CLI) | devops | 3 |
 | [#38](https://github.com/FriendsFinder12/FriendsFinders/issues/38) | Publicar imagen en Docker Hub desde GitHub Actions | devops | 3 |
-| [#39](https://github.com/FriendsFinder12/FriendsFinders/issues/39) | Agregar `type-check` y `npm test` al workflow de CI | devops | 2 |
-| [#40](https://github.com/FriendsFinder12/FriendsFinders/issues/40) | Workflow de PR: `terraform fmt`/`validate`/`plan` | devops, infra | 3 |
+| [#39](https://github.com/FriendsFinder12/FriendsFinders/issues/39) | Agregar `type-check` y `npm test` al workflow de CI (hecho en `ci.yml`, PR #94) | devops | 2 |
+| [#40](https://github.com/FriendsFinder12/FriendsFinders/issues/40) | Workflow de PR: `terraform fmt`/`validate`/`plan` (`fmt` y `validate` hechos en `ci.yml`; el `plan` en PR se descartó por exigir secretos) | devops, infra | 3 |
 | [#41](https://github.com/FriendsFinder12/FriendsFinders/issues/41) | Configurar protección de ramas `main` y `develop` | devops | 1 |
 | [#42](https://github.com/FriendsFinder12/FriendsFinders/issues/42) | Plantilla de PR y de issues | docs | 1 |
 | [#43](https://github.com/FriendsFinder12/FriendsFinders/issues/43) | Presupuesto y alarma de costos en AWS | infra | 2 |
@@ -624,8 +614,26 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#48](https://github.com/FriendsFinder12/FriendsFinders/issues/48) | Demo end-to-end con dos usuarios y retrospectiva | docs | 3 |
 | [#49](https://github.com/FriendsFinder12/FriendsFinders/issues/49) | `terraform destroy` posterior a la entrega (control de costos) | infra | 1 |
 
-**Total:** 46 issues · ≈ 135 puntos de estimación.
+### Trabajo posterior a M3
+
+Issues creados después del plan inicial, con los PR que los resolvieron.
+
+| # | Título | Etiquetas | PR |
+|---|---|---|---|
+| [#79](https://github.com/FriendsFinder12/FriendsFinders/issues/79) | Tabla Friendships con creación y borrado transaccionales | backend, infra | PR #68, #69 |
+| [#80](https://github.com/FriendsFinder12/FriendsFinders/issues/80) | Índice `geoCell` para `/nearby-strangers` sin escaneo | backend, infra | PR #71, #72 |
+| [#81](https://github.com/FriendsFinder12/FriendsFinders/issues/81) | Paginación de DynamoDB, refresco de SSM y URL firmada de S3 | backend, bug | PR #66, #67, #70 |
+| [#82](https://github.com/FriendsFinder12/FriendsFinders/issues/82) | Nombre obligatorio y formularios de cuenta en el frontend | frontend | PR #75, #77 |
+| [#83](https://github.com/FriendsFinder12/FriendsFinders/issues/83) | Pruebas de la página web con jsdom y de los envoltorios de AWS | testing, frontend | PR #65, #76 |
+| [#84](https://github.com/FriendsFinder12/FriendsFinders/issues/84) | Reescribir README y `docs/` para el sistema actual | docs | PR #73, #74, #78 |
+| [#86](https://github.com/FriendsFinder12/FriendsFinders/issues/86) | Terraform: entornos dev y prod separados (fase 1) | infra, devops | PR #87 |
+| [#88](https://github.com/FriendsFinder12/FriendsFinders/issues/88) | Terraform: protecciones de producción (fase 2) | infra, devops | PR #89, #90 |
+| [#91](https://github.com/FriendsFinder12/FriendsFinders/issues/91) | Terraform: estado y bloqueo en HCP Terraform | infra, devops | PR #92 |
+| [#93](https://github.com/FriendsFinder12/FriendsFinders/issues/93) | CI/CD: workflows de CI y despliegue por entorno (fase 3) | infra, devops | PR #94 |
+| [#95](https://github.com/FriendsFinder12/FriendsFinders/issues/95) | OIDC: el rol de despliegue no acepta el `sub` inmutable de GitHub | bug, infra, devops | PR #96 |
+
+**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 11 más de trabajo posterior.
 
 ---
 
-*Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (Dockerfile, pruebas, pasos extra de CI, fechas) aún no existen en el repositorio.*
+*Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (Dockerfile, umbral de cobertura, protección de ramas, plantillas, fechas) aún no existen en el repositorio.*
