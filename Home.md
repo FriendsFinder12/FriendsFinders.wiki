@@ -489,7 +489,7 @@ gitGraph
 
 - **Commits atómicos** y en formato Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`): una tarea lógica por commit, asunto de hasta 50 caracteres en imperativo y sin punto final, cuerpo a 72 columnas que explica qué cambia y por qué. El pie lleva `Closes #N` o `Refs #N`.
 - **Pull Requests:** la descripción incluye `Closes #N`. GitHub solo cierra y vincula el issue cuando el PR apunta a la rama por defecto (`main`), así que los issues de PRs hacia `develop` se cierran a mano tras el merge.
-- **Plantillas de PR y de issue:** descartadas (#42). GitHub solo las aplica desde la rama por defecto (`main`), que no se modifica. La lista de revisión de un PR (comprobaciones, documentación, diagrama y wiki) está en `AGENTS.md`.
+- **Plantillas de PR y de issue:** descartadas (#42). GitHub solo las aplica desde la rama por defecto (`main`), que no se modifica. La definición de terminado (`type-check`, pruebas, build y documentación al día) está en `AGENTS.md`.
 - **Nunca** se reescribe el historial de una rama ya publicada.
 
 ---
