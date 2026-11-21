@@ -386,7 +386,7 @@ flowchart TB
 
 ## 7. Pruebas unitarias
 
-**Estado actual:** 22 suites y 670 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue. Falta el umbral de cobertura en `jest.config.ts` (#36).
+**Estado actual:** 22 suites y 670 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue. El umbral de cobertura (80 % en `src/utils`, 70 % en el resto) se comprueba con `npm run test:coverage`, que CI ejecuta en cada pull request.
 
 **Herramientas:** Jest + ts-jest (unitarias), fast-check (propiedades, mínimo 100 ejecuciones), `aws-sdk-client-mock` para los envoltorios de `src/utils`, `jest.mock()` para los handlers y `jsdom` (serie 26) para abrir `frontend/index.html` contra una API simulada.
 
@@ -417,7 +417,7 @@ tests/
 | `fanout-handler` | Ignora registros sin cambio de ubicación; no notifica a amigos fuera del radio; maneja `GoneException` (conexión caduca). |
 | Página web | Formulario de cuenta, confirmación con código, recuperación de contraseña, paso del nombre tras iniciar sesión y mensajes de error. |
 
-**Criterios de aceptación:** `npm test` en verde en CI en cada PR, cobertura ≥ 80 % en `src/utils` y ≥ 70 % global.
+**Criterios de aceptación:** `npm run test:coverage` en verde en CI en cada PR, con cobertura ≥ 80 % en `src/utils` y ≥ 70 % en el resto (los handlers). Hoy la cobertura es de 99,3 %.
 
 ---
 
@@ -532,7 +532,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 
 **Automatizaciones activas:** issue añadido → *Backlog*; PR vinculado a un issue → *In Review*; PR fusionado o issue cerrado → *Done*. Como los PR hacia `develop` no quedan vinculados al issue, el issue se cierra a mano tras el merge y entonces su tarjeta pasa a *Done*.
 
-**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes el umbral de cobertura (#36), Docker (#37, #38), el presupuesto (#43) y el cierre del proyecto (M6).
+**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes Docker (#37, #38), el presupuesto (#43) y el cierre del proyecto (M6).
 
 ## 12. Issues
 
@@ -589,7 +589,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#33](https://github.com/FriendsFinder12/FriendsFinders/issues/33) | Pruebas unitarias de `websocket-handler` con mocks de AWS | testing | 5 |
 | [#34](https://github.com/FriendsFinder12/FriendsFinders/issues/34) | Pruebas unitarias de `rest-handler` con mocks de AWS | testing | 5 |
 | [#35](https://github.com/FriendsFinder12/FriendsFinders/issues/35) | Pruebas unitarias de `fanout-handler` | testing | 3 |
-| [#36](https://github.com/FriendsFinder12/FriendsFinders/issues/36) | Umbral de cobertura en Jest (≥ 80 % utils / ≥ 70 % global) | testing, devops | 1 |
+| [#36](https://github.com/FriendsFinder12/FriendsFinders/issues/36) | Umbral de cobertura en Jest (≥ 80 % utils / ≥ 70 % global) (hecho: `npm run test:coverage` en CI, PR #98) | testing, devops | 1 |
 
 ### M5 — DevOps
 
@@ -636,4 +636,4 @@ Issues creados después del plan inicial, con los PR que los resolvieron.
 
 ---
 
-*Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (Dockerfile, umbral de cobertura, protección de ramas, plantillas, fechas) aún no existen en el repositorio.*
+*Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (Dockerfile, presupuesto de costos, fechas) aún no existen en el repositorio.*
