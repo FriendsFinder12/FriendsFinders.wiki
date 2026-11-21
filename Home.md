@@ -301,6 +301,7 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 | SSM | `/nearby-friends/search-radius-miles`, `inactivity-ttl-seconds`, `location-update-interval-seconds`, `max-friends`, `nearby-strangers-limit` |
 | IAM | 3 roles de ejecución con política de mínimo privilegio; un rol de despliegue por entorno, que solo asumen los jobs de su GitHub Environment; un único proveedor OIDC de GitHub por cuenta (lo crea el stack dev) |
 | CloudWatch | 3 *log groups* y 3 alarmas de errores; en prod, un tema SNS con suscripción por correo (secreto `ALARM_EMAIL`) |
+| AWS Budgets | Un presupuesto mensual de 10 USD para toda la cuenta, creado por el stack prod (`terraform/budget.tf`). Avisa por correo, al mismo `ALARM_EMAIL`, al llegar al 50 % y al 100 % del gasto real y cuando se prevé superar el 100 % |
 | Estado de Terraform | HCP Terraform: organización `nearbyfriends`, workspaces `friendsfinders-dev` y `friendsfinders-prod` en modo de ejecución Local. No hay bucket de estado ni tabla de bloqueo |
 | Protecciones de prod | Con `environment = "prod"`: protección contra borrado y recuperación a un punto en el tiempo en las 4 tablas, protección del user pool de Cognito y versionado del bucket de fotos |
 | GitHub Environments | `develop` y `production`; `production` exige un revisor y solo acepta la rama `production`. Guardan `AWS_DEPLOY_ROLE_ARN` y los secretos `TF_TOKEN_APP_TERRAFORM_IO` y `ALARM_EMAIL` |
@@ -505,14 +506,14 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 | 2 | **M2 — Backend** | `websocket-handler` y `rest-handler` completos | Backend |
 | 3 | **M3 — Tiempo real + UI** | `fanout-handler` con Streams; frontend con lista, radar, descubrir, solicitudes y perfil | Backend / Frontend |
 | 4 | **M4 — Calidad** | Suites unitarias y de propiedades; cobertura ≥ 80 % en utilidades | QA / Backend |
-| 5 | **M5 — DevOps** | Entornos dev y prod, estado en HCP, pipeline con pruebas y despliegue por rama (hecho); imagen en Docker Hub y presupuesto (pendiente); protección de ramas hecha; plantillas descartadas | DevOps |
+| 5 | **M5 — DevOps** | Entornos dev y prod, estado en HCP, pipeline con pruebas y despliegue por rama (hecho); presupuesto de costos y protección de ramas (hecho); imagen en Docker Hub (pendiente); plantillas descartadas | DevOps |
 | 6 | **M6 — Cierre** | Wiki de GitHub, PDF, demo en vivo, retrospectiva | Todos |
 
 **Riesgos y mitigación**
 
 | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|
-| Costos AWS inesperados | Baja | Media | Sin VPC/NAT/Redis; alarmas de presupuesto; `terraform destroy` tras la demo |
+| Costos AWS inesperados | Baja | Media | Sin VPC/NAT/Redis; presupuesto mensual de 10 USD con aviso por correo al 50 % y al 100 % del gasto y por previsión; `terraform destroy` tras la demo |
 | Despliegue roto por un push a `develop` o `production` | Media | Alta | `ci.yml` en cada PR, dev se despliega antes que prod, aprobación manual en `production`, protecciones de borrado en prod y ramas `develop` y `production` protegidas (#41) |
 | Desfase entre documentación y código | Media | Baja | Los documentos describen el sistema actual y se revisan en cada push (README, `docs/`, wiki, issues, roadmap y diagrama) |
 | Conexiones WebSocket obsoletas (`GoneException`) | Media | Media | Manejo explícito en `fanout-handler` + TTL |
@@ -532,7 +533,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 
 **Automatizaciones activas:** issue añadido → *Backlog*; PR vinculado a un issue → *In Review*; PR fusionado o issue cerrado → *Done*. Como los PR hacia `develop` no quedan vinculados al issue, el issue se cierra a mano tras el merge y entonces su tarjeta pasa a *Done*.
 
-**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes Docker (#37, #38), el presupuesto (#43) y el cierre del proyecto (M6).
+**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes Docker (#37, #38) y el cierre del proyecto (M6).
 
 ## 12. Issues
 
@@ -601,7 +602,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#40](https://github.com/FriendsFinder12/FriendsFinders/issues/40) | Workflow de PR: `terraform fmt`/`validate`/`plan` (`fmt` y `validate` hechos en `ci.yml`; el `plan` en PR se descartó por exigir secretos) | devops, infra | 3 |
 | [#41](https://github.com/FriendsFinder12/FriendsFinders/issues/41) | Configurar protección de las ramas `develop` y `production` (hecho: PR y CI en verde, también para administradores) | devops | 1 |
 | [#42](https://github.com/FriendsFinder12/FriendsFinders/issues/42) | Plantilla de PR y de issues (descartado: solo funcionan desde `main`, que no se modifica) | docs | 1 |
-| [#43](https://github.com/FriendsFinder12/FriendsFinders/issues/43) | Presupuesto y alarma de costos en AWS | infra | 2 |
+| [#43](https://github.com/FriendsFinder12/FriendsFinders/issues/43) | Presupuesto y alarma de costos en AWS (hecho: presupuesto de 10 USD al mes en prod, PR #99) | infra | 2 |
 
 ### M6 — Cierre
 
@@ -636,4 +637,4 @@ Issues creados después del plan inicial, con los PR que los resolvieron.
 
 ---
 
-*Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (Dockerfile, presupuesto de costos, fechas) aún no existen en el repositorio.*
+*Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (Dockerfile y fechas) aún no existen en el repositorio.*
