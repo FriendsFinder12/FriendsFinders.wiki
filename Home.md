@@ -478,9 +478,9 @@ gitGraph
 
 | Rama | Propósito | Origen → Destino | Reglas |
 |---|---|---|---|
-| `main` | Historia inicial; **no despliega** | — | Sin cambios por ahora |
-| `develop` | Integración. **Cada push despliega dev** | — | Solo vía PR con `ci.yml` en verde. Protección de ramas pendiente (#41) |
-| `production` | Producción. **Cada push despliega prod** tras la aprobación del revisor | `develop` → `production` | Solo vía PR desde `develop`; el Environment `production` solo acepta esta rama |
+| `main` | Historia inicial; **no despliega** | — | Sin protección ni cambios por ahora |
+| `develop` | Integración. **Cada push despliega dev** | — | Protegida: solo vía PR con las dos comprobaciones de `ci.yml` en verde; sin push directo, force-push ni borrado, tampoco para administradores. Sin aprobaciones obligatorias |
+| `production` | Producción. **Cada push despliega prod** tras la aprobación del revisor | `develop` → `production` | Protegida igual que `develop`; el PR viene de `develop` y el Environment `production` solo acepta esta rama |
 | `feat/<desc>` · `fix/<desc>` | Funcionalidad o corrección | `develop` → `develop` | Un cambio por rama; se borra tras el merge |
 | `chore/<desc>` · `docs/<desc>` · `test/<desc>` | Mantenimiento, documentación, pruebas | `develop` → `develop` | — |
 | `hotfix/<desc>` | Error crítico en producción | `production` → `production` y `develop` | — |
@@ -513,7 +513,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|
 | Costos AWS inesperados | Baja | Media | Sin VPC/NAT/Redis; alarmas de presupuesto; `terraform destroy` tras la demo |
-| Despliegue roto por un push a `develop` o `production` | Media | Alta | `ci.yml` en cada PR, dev se despliega antes que prod, aprobación manual en `production`, protecciones de borrado en prod; protección de ramas pendiente (#41) |
+| Despliegue roto por un push a `develop` o `production` | Media | Alta | `ci.yml` en cada PR, dev se despliega antes que prod, aprobación manual en `production`, protecciones de borrado en prod y ramas `develop` y `production` protegidas (#41) |
 | Desfase entre documentación y código | Media | Baja | Los documentos describen el sistema actual y se revisan en cada push (README, `docs/`, wiki, issues, roadmap y diagrama) |
 | Conexiones WebSocket obsoletas (`GoneException`) | Media | Media | Manejo explícito en `fanout-handler` + TTL |
 | Privacidad de la ubicación | Media | Alta | *Opt-in*, bandera `discoverable`, TTL de 10 min, solo coordenadas necesarias |
@@ -532,7 +532,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 
 **Automatizaciones activas:** issue añadido → *Backlog*; PR vinculado a un issue → *In Review*; PR fusionado o issue cerrado → *Done*. Como los PR hacia `develop` no quedan vinculados al issue, el issue se cierra a mano tras el merge y entonces su tarjeta pasa a *Done*.
 
-**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes el umbral de cobertura (#36), Docker (#37, #38), el plan de Terraform en PR (#40), la protección de ramas (#41), las plantillas (#42), el presupuesto (#43) y el cierre del proyecto (M6).
+**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes el umbral de cobertura (#36), Docker (#37, #38), las plantillas (#42), el presupuesto (#43) y el cierre del proyecto (M6).
 
 ## 12. Issues
 
@@ -599,7 +599,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#38](https://github.com/FriendsFinder12/FriendsFinders/issues/38) | Publicar imagen en Docker Hub desde GitHub Actions | devops | 3 |
 | [#39](https://github.com/FriendsFinder12/FriendsFinders/issues/39) | Agregar `type-check` y `npm test` al workflow de CI (hecho en `ci.yml`, PR #94) | devops | 2 |
 | [#40](https://github.com/FriendsFinder12/FriendsFinders/issues/40) | Workflow de PR: `terraform fmt`/`validate`/`plan` (`fmt` y `validate` hechos en `ci.yml`; el `plan` en PR se descartó por exigir secretos) | devops, infra | 3 |
-| [#41](https://github.com/FriendsFinder12/FriendsFinders/issues/41) | Configurar protección de ramas `main` y `develop` | devops | 1 |
+| [#41](https://github.com/FriendsFinder12/FriendsFinders/issues/41) | Configurar protección de las ramas `develop` y `production` (hecho: PR y CI en verde, también para administradores) | devops | 1 |
 | [#42](https://github.com/FriendsFinder12/FriendsFinders/issues/42) | Plantilla de PR y de issues | docs | 1 |
 | [#43](https://github.com/FriendsFinder12/FriendsFinders/issues/43) | Presupuesto y alarma de costos en AWS | infra | 2 |
 
