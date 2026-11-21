@@ -489,7 +489,7 @@ gitGraph
 
 - **Commits atómicos** y en formato Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`): una tarea lógica por commit, asunto de hasta 50 caracteres en imperativo y sin punto final, cuerpo a 72 columnas que explica qué cambia y por qué. El pie lleva `Closes #N` o `Refs #N`.
 - **Pull Requests:** la descripción incluye `Closes #N`. GitHub solo cierra y vincula el issue cuando el PR apunta a la rama por defecto (`main`), así que los issues de PRs hacia `develop` se cierran a mano tras el merge.
-- **Plantillas de PR y de issue:** pendientes (#42).
+- **Plantillas de PR y de issue:** descartadas (#42). GitHub solo las aplica desde la rama por defecto (`main`), que no se modifica. La lista de revisión de un PR (comprobaciones, documentación, diagrama y wiki) está en `AGENTS.md`.
 - **Nunca** se reescribe el historial de una rama ya publicada.
 
 ---
@@ -505,7 +505,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 | 2 | **M2 — Backend** | `websocket-handler` y `rest-handler` completos | Backend |
 | 3 | **M3 — Tiempo real + UI** | `fanout-handler` con Streams; frontend con lista, radar, descubrir, solicitudes y perfil | Backend / Frontend |
 | 4 | **M4 — Calidad** | Suites unitarias y de propiedades; cobertura ≥ 80 % en utilidades | QA / Backend |
-| 5 | **M5 — DevOps** | Entornos dev y prod, estado en HCP, pipeline con pruebas y despliegue por rama (hecho); imagen en Docker Hub, protección de ramas, plantillas y presupuesto (pendiente) | DevOps |
+| 5 | **M5 — DevOps** | Entornos dev y prod, estado en HCP, pipeline con pruebas y despliegue por rama (hecho); imagen en Docker Hub y presupuesto (pendiente); protección de ramas hecha; plantillas descartadas | DevOps |
 | 6 | **M6 — Cierre** | Wiki de GitHub, PDF, demo en vivo, retrospectiva | Todos |
 
 **Riesgos y mitigación**
@@ -532,7 +532,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 
 **Automatizaciones activas:** issue añadido → *Backlog*; PR vinculado a un issue → *In Review*; PR fusionado o issue cerrado → *Done*. Como los PR hacia `develop` no quedan vinculados al issue, el issue se cierra a mano tras el merge y entonces su tarjeta pasa a *Done*.
 
-**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes el umbral de cobertura (#36), Docker (#37, #38), las plantillas (#42), el presupuesto (#43) y el cierre del proyecto (M6).
+**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes el umbral de cobertura (#36), Docker (#37, #38), el presupuesto (#43) y el cierre del proyecto (M6).
 
 ## 12. Issues
 
@@ -600,7 +600,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#39](https://github.com/FriendsFinder12/FriendsFinders/issues/39) | Agregar `type-check` y `npm test` al workflow de CI (hecho en `ci.yml`, PR #94) | devops | 2 |
 | [#40](https://github.com/FriendsFinder12/FriendsFinders/issues/40) | Workflow de PR: `terraform fmt`/`validate`/`plan` (`fmt` y `validate` hechos en `ci.yml`; el `plan` en PR se descartó por exigir secretos) | devops, infra | 3 |
 | [#41](https://github.com/FriendsFinder12/FriendsFinders/issues/41) | Configurar protección de las ramas `develop` y `production` (hecho: PR y CI en verde, también para administradores) | devops | 1 |
-| [#42](https://github.com/FriendsFinder12/FriendsFinders/issues/42) | Plantilla de PR y de issues | docs | 1 |
+| [#42](https://github.com/FriendsFinder12/FriendsFinders/issues/42) | Plantilla de PR y de issues (descartado: solo funcionan desde `main`, que no se modifica) | docs | 1 |
 | [#43](https://github.com/FriendsFinder12/FriendsFinders/issues/43) | Presupuesto y alarma de costos en AWS | infra | 2 |
 
 ### M6 — Cierre
