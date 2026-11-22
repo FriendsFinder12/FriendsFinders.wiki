@@ -630,7 +630,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#44](https://github.com/FriendsFinder12/FriendsFinders/issues/44) | Alinear los documentos con la implementación (4 tablas, con Friendships) | docs | 2 |
 | [#45](https://github.com/FriendsFinder12/FriendsFinders/issues/45) | Redactar Wiki de GitHub (presentación del proyecto) | docs | 3 |
 | [#46](https://github.com/FriendsFinder12/FriendsFinders/issues/46) | Generar PDF de la presentación | docs | 1 |
-| [#47](https://github.com/FriendsFinder12/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) (arquitectura con X-Ray, dashboard y pipelines, PR #110 y #111; despliegue en §6.1 y §6.2; clases en §3.1 con `Tracing`) | docs | 2 |
+| [#47](https://github.com/FriendsFinder12/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) (arquitectura con X-Ray, dashboard y pipelines, PR #110, #111 y #112; despliegue en §6.1 y §6.2; clases en §3.1 con `Tracing`) | docs | 2 |
 | [#48](https://github.com/FriendsFinder12/FriendsFinders/issues/48) | Demo end-to-end con dos usuarios y retrospectiva | docs | 3 |
 | [#49](https://github.com/FriendsFinder12/FriendsFinders/issues/49) | `terraform destroy` posterior a la entrega (control de costos) | infra | 1 |
 
