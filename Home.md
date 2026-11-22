@@ -371,7 +371,7 @@ flowchart LR
 
 | Pipeline | Workflow | Se ejecuta cuando cambian | Qué hace |
 |---|---|---|---|
-| Backend | [`backend.yml`](https://github.com/FriendsFinder12/FriendsFinders/blob/develop/.github/workflows/backend.yml) | `src/`, `terraform/`, el build, las pruebas del backend | Pruebas con umbral de cobertura y build; después `terraform apply` |
+| Backend | [`backend.yml`](https://github.com/FriendsFinder12/FriendsFinders/blob/develop/.github/workflows/backend.yml) | `src/`, `terraform/`, el build, las pruebas del backend | Pruebas con umbral de cobertura (la tabla se muestra en la página de cada ejecución) y build; después `terraform apply` |
 | Frontend | [`frontend.yml`](https://github.com/FriendsFinder12/FriendsFinders/blob/develop/.github/workflows/frontend.yml) | `frontend/`, `scripts/render-frontend.js`, las pruebas del frontend | Pruebas jsdom; después publica la página en S3 y la invalida en CloudFront |
 
 En cada pipeline, un push a `develop` ejecuta el job `Dev` y un push a `production` el job `Prod`, y las pruebas corren antes del job que espera la aprobación: el revisor de producción aprueba con las pruebas ya en verde. La página la publica el pipeline de Frontend, no Terraform: `scripts/render-frontend.js` le añade la configuración del entorno (Cognito, URLs de las APIs) leída de `terraform output`. Como esa configuración la crea el backend, la primera vez que existe un entorno se ejecuta Backend y después Frontend, y si el backend reemplaza el cliente de Cognito o una API, Frontend se ejecuta a mano desde la pestaña Actions.
@@ -432,7 +432,7 @@ El pipeline de Backend crea y actualiza la infraestructura; el de Frontend solo 
 
 ## 7. Pruebas unitarias
 
-**Estado actual:** 24 suites y 677 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue (el pipeline de Backend ejecuta las pruebas del backend y el de Frontend las de la página). El umbral de cobertura (80 % en `src/utils`, 70 % en el resto) se comprueba con `npm run test:coverage`, que CI ejecuta en cada pull request.
+**Estado actual:** 25 suites y 683 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue (el pipeline de Backend ejecuta las pruebas del backend y el de Frontend las de la página). El umbral de cobertura (80 % en `src/utils`, 70 % en el resto) se comprueba con `npm run test:coverage`, que CI ejecuta en cada pull request. Los porcentajes no se quedan en el log: `scripts/coverage-summary.js` escribe una tabla con el total y cada archivo en el resumen de cada ejecución de `CI` y del pipeline de Backend (también cuando un umbral falla), y el pipeline de Backend guarda el informe HTML como artefacto durante 14 días.
 
 **Herramientas:** Jest + ts-jest (unitarias), fast-check (propiedades, mínimo 100 ejecuciones), `aws-sdk-client-mock` para los envoltorios de `src/utils`, `jest.mock()` para los handlers y `jsdom` (serie 26) para abrir `frontend/index.html` contra una API simulada.
 
@@ -441,7 +441,8 @@ El pipeline de Backend crea y actualiza la infraestructura; el de Frontend solo 
 ```
 tests/
 ├── unit/        distance, validation, message-utils, config, profile-validation, geo-cells,
-│                dynamo-client, s3-client, apigw-client, tracing, render-frontend, api-routes,
+│                dynamo-client, s3-client, apigw-client, tracing, render-frontend, coverage-summary,
+│                api-routes,
 │                websocket-handler, fanout-handler,
 │                rest-handler.friends / .nearby / .profiles
 ├── property/    distance, validation, message, geo-cells, profile-validation
@@ -458,6 +459,7 @@ tests/
 | `message-utils` | `parseLocationUpdate` lanza ante JSON inválido; **propiedad:** serializar → parsear devuelve el mensaje original (round-trip). |
 | `geo-cells` | **Propiedad:** todo punto dentro del radio cae en una celda que se consulta. |
 | `tracing` | Fuera de Lambda devuelve el cliente sin tocarlo; dentro de Lambda lo instrumenta con X-Ray. |
+| `coverage-summary` | Convierte el informe de cobertura en una tabla con rutas relativas al repositorio, sin importar la mayúscula de la letra de unidad en Windows, y avisa cuando no hay datos. |
 | `render-frontend` | Inyecta la configuración antes de `</head>`, nombra la salida de Terraform que falta y no deja que un valor cierre la etiqueta `<script>`. |
 | `config` | Usa valores por defecto si SSM falla o el parámetro no existe, refresca la caché y valida los valores. |
 | `websocket-handler` | Rechaza token inválido (401); `$connect` guarda `expiresAt = now + TTL`; `location.update` inválido responde 400; `friends.refresh` devuelve solo amigos dentro del radio. |
@@ -654,8 +656,9 @@ Issues creados después del plan inicial, con los PR que los resolvieron.
 | [#101](https://github.com/FriendsFinder12/FriendsFinders/issues/101) | Trazas con AWS X-Ray en las Lambdas | infra, enhancement | PR #102, #103 |
 | [#104](https://github.com/FriendsFinder12/FriendsFinders/issues/104) | Dashboard de métricas en CloudWatch | infra, enhancement | PR #105, #106 |
 | [#107](https://github.com/FriendsFinder12/FriendsFinders/issues/107) | Pipeline de frontend separado del backend | devops, frontend | PR #108, #109 |
+| [#114](https://github.com/FriendsFinder12/FriendsFinders/issues/114) | Cobertura de pruebas visible en los workflows | devops, testing | PR #115, #116 |
 
-**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 14 más de trabajo posterior.
+**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 15 más de trabajo posterior.
 
 ---
 
