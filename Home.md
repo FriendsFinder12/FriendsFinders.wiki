@@ -686,4 +686,130 @@ Issues creados después del plan inicial, con los PR que los resolvieron.
 
 ---
 
+## 13. Guion de la demostración
+
+Recorrido de unos 20 minutos que sigue, en orden, los puntos que se evalúan. Cada paso dice qué mostrar y dónde. Las URLs de las aplicaciones son:
+
+| Entorno | Aplicación |
+|---|---|
+| Dev | https://d3189hi5e1bys9.cloudfront.net |
+| Prod | https://d109lnwte9163s.cloudfront.net |
+
+### 13.1 Antes de empezar
+
+Se prepara la víspera y se repasa diez minutos antes. Lo que se hace en vivo es solo el cambio, los pipelines y la consulta de AWS; las cuentas no se crean en vivo porque Cognito envía un código por correo.
+
+- [ ] **Dos cuentas confirmadas** en dev y en prod, cada una con su nombre elegido y **amigas entre sí** (solicitud enviada y aceptada).
+- [ ] **Dos ventanas** (una normal y una de incógnito), cada una con la sesión de uno de los usuarios.
+- [ ] **Tráfico reciente en prod:** con ambos usuarios conectados, enviar ubicaciones unos cinco minutos antes (así hay trazas, métricas y memoria que mostrar). Coordenadas de ejemplo, a unas 0,7 millas entre sí: usuario A `20.6597, -103.3496` y usuario B `20.6697, -103.3496`.
+- [ ] **Pestañas abiertas y ordenadas:** el repositorio (Pull requests), Actions, las dos URLs, el dashboard `nearby-friends-prod-overview` en CloudWatch, X-Ray traces y Logs Insights.
+- [ ] **Rama local al día:** `git checkout develop && git pull`.
+- [ ] **Ensayo completo la víspera** con el mismo cambio, y capturas de pantalla de cada paso como respaldo.
+- [ ] Que nadie más fusione cambios en `develop` ni en `production` durante la demo.
+
+### 13.2 Recorrido
+
+| # | Tema | Qué decir y mostrar | Se evalúa |
+|---|---|---|---|
+| 1 | Descripción del proyecto (2 min) | Qué resuelve: compartir ubicación con amigos y verlos en un radar. Mostrar la app de prod con los dos usuarios y la sección 2 de esta wiki. | Descripción del proyecto |
+| 2 | Tecnología (2 min) | Serverless sin VPC ni Redis: tres Lambdas, DynamoDB, API Gateway, Cognito, CloudFront. Mostrar el diagrama de la sección 5.1 y el de clases (3.1). | Descripción de la tecnología |
+| 3 | Estrategia de ramas (1,5 min) | `feature → develop → production`: `develop` despliega dev y `production` despliega prod con aprobación. Las dos ramas están protegidas y no admiten push directo. Mostrar la sección 9 y *Settings → Branches*. `main` no se toca. | Estrategia de ramas |
+| 4 | Cambio en el código (2 min) | Ver 13.3. | Realizar un cambio |
+| 5 | Autorizar el PR (2 min) | Ver 13.4. | Autorizar el PR |
+| 6 | Pipeline en dev (2 min) | Pestaña Actions: se ejecuta **Frontend**, con su job `Dev`. Explicar que **Backend** no corre, porque el cambio no toca el backend. Mostrar primero el job de pruebas y luego el de publicación. | Pipeline en Dev |
+| 7 | Resultado de las pruebas (1 min) | Ver 13.5. | Resultado de las pruebas unitarias |
+| 8 | La app en dev (1 min) | Abrir la URL de dev y recargar con Ctrl+F5: aparece el título nuevo en la pantalla de inicio de sesión. | Proyecto publicado en Dev |
+| 9 | Aprobar a producción (2 min) | PR de `develop` a `production` (ver 13.4). En Actions, **Frontend → Prod** queda esperando; abrir *Review deployments*, marcar `production` y pulsar *Approve and deploy*. | Aprobar el pipeline a Prod |
+| 10 | El cambio en producción (1 min) | Abrir la URL de prod y recargar con Ctrl+F5. La invalidación de CloudFront puede tardar uno o dos minutos. | Cambio en la URL pública |
+| 11 | APM (3 min) | Ver 13.6. | Trazas, errores y mensajes |
+| 12 | Métricas (2 min) | Ver 13.7. | CPU, memoria y requests |
+
+### 13.3 El cambio de código
+
+El cambio es el título de la pantalla de inicio, que se ve sin iniciar sesión. Ninguna prueba depende de ese texto.
+
+```bash
+git checkout develop && git pull
+git checkout -b feat/welcome-title
+# En frontend/index.html (línea 685) cambiar:
+#   <h1>Find your people.</h1>
+# por, por ejemplo:
+#   <h1>Find your people, nearby.</h1>
+git add frontend/index.html
+git commit -m "feat(frontend): change the welcome title"
+git push -u origin feat/welcome-title
+gh pr create --base develop --title "feat(frontend): change the welcome title" --body "Changes the title of the welcome screen."
+```
+
+Como solo cambia `frontend/`, se ejecuta el pipeline de **Frontend** y no el de Backend: es el comportamiento previsto de dos pipelines separados.
+
+### 13.4 Autorizar los PR
+
+- Cada PR hacia `develop` o `production` debe pasar dos comprobaciones: `Type-check, test and build` y `Terraform format and validate`. Se muestran en la parte inferior del PR.
+- Las ramas no exigen revisiones, solo las comprobaciones; aun así, para mostrar la autorización, **otro integrante aprueba el PR** (*Review changes → Approve*) antes de pulsar *Merge pull request*. El autor no puede aprobar su propio PR.
+- Para llevar el cambio a producción:
+
+```bash
+gh pr create --base production --head develop --title "release: welcome title" --body "Promotes the new welcome title to production. Already checked in dev."
+```
+
+- Al fusionarlo, `production` pide la aprobación de un revisor del Environment antes de publicar.
+
+### 13.5 Resultado de las pruebas
+
+- En el PR, abrir *Details* de `Type-check, test and build`: el registro termina con las pruebas pasadas y la tabla de cobertura, y la página de la ejecución (*Summary*) la muestra con el total y cada archivo.
+- En **Actions → Frontend**, el job `Test` ejecuta las pruebas de la página con jsdom.
+- Para ver las pruebas del backend con su cobertura en un pipeline de despliegue: **Actions → Backend → Run workflow** sobre `develop`. Vuelve a desplegar dev sin cambios, así que es inocuo. En el *Summary* aparece la tabla y se puede descargar el informe HTML (`coverage-report-develop`).
+
+### 13.6 APM: trazas, errores y mensajes
+
+Con la app de prod usada en los minutos previos:
+
+1. **Trazas.** CloudWatch → *X-Ray traces* → *Traces*, con el rango de la última hora. El mapa de servicios muestra las tres Lambdas y lo que llaman (DynamoDB, SSM, API Gateway, S3). Abrir una traza: la línea de tiempo enseña cada llamada a AWS como un subsegmento, con su duración.
+2. **Errores.** En la barra de filtros, escribir `error` y ampliar el rango a unos días. Aparecen las trazas con una llamada marcada en rojo. Ejemplo real: un `GoneException` (410) al enviar `init.response`, que ocurre cuando el navegador cierra la conexión justo al abrirla; el código lo maneja y lo registra. Conviene tener una traza así localizada de antemano; no se puede provocar de forma fiable (conectar y recargar la página varias veces seguidas a veces lo consigue). X-Ray conserva las trazas 30 días.
+3. **Mensajes.** CloudWatch → *Logs Insights*, grupo `/aws/lambda/nearby-friends-prod-websocket-handler`:
+
+```
+fields @timestamp, @message
+| filter @message like /ERROR/
+| sort @timestamp desc
+| limit 20
+```
+
+Historia para contar: **la observabilidad encontró un fallo real.** Los registros de noviembre (días 16 y 21) muestran `Failed to load configuration from SSM ... AccessDeniedException`: las Lambdas no podían leer su configuración y usaban valores por defecto sin que nada lo avisara. Se corrigió (#123) y, tras el despliegue, la misma consulta ya no devuelve ese error y las trazas muestran la llamada a SSM con estado 200.
+
+### 13.7 Métricas
+
+Abrir CloudWatch → *Dashboards* → `nearby-friends-prod-overview`, con el rango de la última hora y tráfico reciente.
+
+| Widget | Qué enseña |
+|---|---|
+| Lambda invocations, errors, throttles | Carga de cada función y si falla. |
+| Lambda duration (promedio y p95) | Tiempo de respuesta. |
+| Lambda memory used | Memoria usada frente a los 256 MB configurados. |
+| REST API requests y latency | Requests y errores 4xx y 5xx de la API. |
+| WebSocket connections and messages | Conexiones y mensajes en tiempo real. |
+| CloudFront requests | Visitas a la aplicación web. |
+
+**CPU:** Lambda no expone una métrica de CPU, porque se asigna en proporción a la memoria configurada. Por eso el dashboard muestra duración y memoria usada, que son los indicadores con los que se dimensiona y se factura una Lambda. Conviene decirlo antes de que lo pregunten.
+
+### 13.8 Si algo falla
+
+| Síntoma | Qué hacer |
+|---|---|
+| La URL no muestra el cambio | CloudFront tarda uno o dos minutos en invalidar; recargar con Ctrl+F5 y revisar que el paso `Publish the page` terminó en verde. |
+| `Frontend → Prod` no avanza | Está esperando la aprobación: *Review deployments*. |
+| Un pipeline falla | *Re-run failed jobs*. Si es el primero tras un cambio de infraestructura, ejecutar antes Backend y después Frontend. |
+| Aún no hay trazas | Usar la app un minuto y ampliar el rango; X-Ray tarda unos instantes en indexarlas. |
+| No hay ninguna traza con error | Usar la captura del ensayo, o los mensajes de Logs Insights. |
+| La tabla de memoria sale vacía | Ampliar el rango de tiempo y generar tráfico. |
+
+### 13.9 Después de la demostración
+
+- Revertir el cambio del título con un PR más (o dejarlo, si se prefiere).
+- Dar de baja la infraestructura con `terraform destroy` (issue #49).
+- Anotar la retrospectiva (issue #48): qué salió bien, qué se complicó y qué se haría distinto.
+
+---
+
 *Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (las fechas) aún no están fijados.*
