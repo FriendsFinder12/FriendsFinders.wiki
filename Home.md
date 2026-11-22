@@ -268,7 +268,7 @@ WebSocketHandler ..> NearbyFriendEntry
 | Datos | Amazon DynamoDB (4 tablas, *on-demand*, Streams, TTL) |
 | Archivos | Amazon S3 (fotos de perfil, hosting del frontend) + CloudFront (OAC) |
 | Configuración | AWS SSM Parameter Store |
-| Observabilidad | CloudWatch Logs (14 días en dev, 30 en prod) y alarmas de errores por Lambda; en prod, aviso por correo con SNS; trazas con AWS X-Ray |
+| Observabilidad | CloudWatch Logs (14 días en dev, 30 en prod) y alarmas de errores por Lambda; en prod, aviso por correo con SNS; trazas con AWS X-Ray; dashboard de métricas en CloudWatch |
 | Frontend | HTML + CSS + JavaScript vanilla en un solo archivo, `<canvas>` para el radar |
 | Build | `esbuild` (`scripts/build.js` → `dist/*.zip`) |
 | IaC | Terraform (módulos, `terraform/envs/` por entorno), estado y bloqueo en HCP Terraform (organización `nearbyfriends`, ejecución Local) |
@@ -300,6 +300,7 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 | CloudFront | 1 distribución + Origin Access Control + política de bucket |
 | SSM | `/nearby-friends/search-radius-miles`, `inactivity-ttl-seconds`, `location-update-interval-seconds`, `max-friends`, `nearby-strangers-limit` |
 | IAM | 3 roles de ejecución con política de mínimo privilegio; un rol de despliegue por entorno, que solo asumen los jobs de su GitHub Environment; un único proveedor OIDC de GitHub por cuenta (lo crea el stack dev) |
+| CloudWatch Dashboard | Un dashboard por entorno (`<proyecto>-overview`): invocaciones, errores, *throttles*, duración (promedio y p95) y memoria usada frente a la configurada de cada Lambda; requests, errores y latencia de API Gateway (REST y WebSocket); requests y errores de CloudFront. Lambda no expone CPU (escala con la memoria), por eso se muestran duración y memoria |
 | X-Ray | Tracing activo en las 3 Lambdas: una traza por invocación y un subsegmento por cada llamada a DynamoDB, SSM, S3 o API Gateway. API Gateway no se puede trazar, así que la traza empieza en la Lambda |
 | CloudWatch | 3 *log groups* y 3 alarmas de errores; en prod, un tema SNS con suscripción por correo (secreto `ALARM_EMAIL`) |
 | AWS Budgets | Un presupuesto mensual de 10 USD para toda la cuenta, creado por el stack prod (`terraform/budget.tf`). Avisa por correo, al mismo `ALARM_EMAIL`, al llegar al 50 % y al 100 % del gasto real y cuando se prevé superar el 100 % |
@@ -601,9 +602,10 @@ Issues creados después del plan inicial, con los PR que los resolvieron.
 | [#91](https://github.com/FriendsFinder12/FriendsFinders/issues/91) | Terraform: estado y bloqueo en HCP Terraform | infra, devops | PR #92 |
 | [#93](https://github.com/FriendsFinder12/FriendsFinders/issues/93) | CI/CD: workflows de CI y despliegue por entorno (fase 3) | infra, devops | PR #94 |
 | [#95](https://github.com/FriendsFinder12/FriendsFinders/issues/95) | OIDC: el rol de despliegue no acepta el `sub` inmutable de GitHub | bug, infra, devops | PR #96 |
-| [#101](https://github.com/FriendsFinder12/FriendsFinders/issues/101) | Trazas con AWS X-Ray en las Lambdas | infra, enhancement | PR de `feat/xray-tracing` |
+| [#101](https://github.com/FriendsFinder12/FriendsFinders/issues/101) | Trazas con AWS X-Ray en las Lambdas | infra, enhancement | PR #102, #103 |
+| [#104](https://github.com/FriendsFinder12/FriendsFinders/issues/104) | Dashboard de métricas en CloudWatch | infra, enhancement | PR #105, #106 |
 
-**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 12 más de trabajo posterior.
+**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 13 más de trabajo posterior.
 
 ---
 
