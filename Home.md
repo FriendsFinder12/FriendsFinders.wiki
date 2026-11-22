@@ -67,6 +67,7 @@ class WebSocketHandler {
   -handleDisconnect(connectionId)
   -handleLocationUpdate(event, connectionId)
   -handleFriendsRefresh(connectionId)
+  -rejectLocationUpdate(connectionId, message) APIGatewayProxyResult
   -verifyToken(token) string
   -buildNearbyFriendSnapshots(userId, lat, lng)
   -pickLatestLocatedConnection(conns)
@@ -93,6 +94,7 @@ class RestHandler {
 class FanoutHandler {
   <<Lambda>>
   +handler(event DynamoDBStreamEvent)
+  -processRecord(record, config, currentTime)
 }
 
 class Distance {
@@ -150,6 +152,11 @@ class DynamoClient {
   +getFriendRequest(id)
   +getFriendRequestsByToUser(userId)
   +deleteFriendRequest(id)
+}
+
+class Tracing {
+  <<module>>
+  +traced(client) client
 }
 
 class ApiGwClient {
@@ -223,6 +230,11 @@ FanoutHandler ..> Distance
 FanoutHandler ..> MessageUtils
 FanoutHandler ..> DynamoClient
 FanoutHandler ..> ApiGwClient
+
+DynamoClient ..> Tracing
+S3Client ..> Tracing
+ApiGwClient ..> Tracing
+Config ..> Tracing
 
 DynamoClient ..> UserProfile
 DynamoClient ..> ConnectionRecord
@@ -375,7 +387,10 @@ flowchart TB
   end
   subgraph gh[GitHub]
     repo[Repositorio]
-    runner[Runner Actions]
+    subgraph runner[Runners de Actions]
+      be[Pipeline Backend<br/>pruebas + build + terraform apply]
+      fe[Pipeline Frontend<br/>pruebas + publicar la página]
+    end
   end
   subgraph hcp[HCP Terraform]
     st[(estado + bloqueo<br/>1 workspace por entorno)]
@@ -391,6 +406,8 @@ flowchart TB
       s3[(S3 ×2)]
       cog[Cognito]
       ssm[SSM]
+      cw[CloudWatch<br/>logs, alarmas, dashboard]
+      xr[X-Ray<br/>trazas]
     end
   end
   br --> cf
@@ -398,11 +415,18 @@ flowchart TB
   apigw --> lam --> ddb
   lam --> s3
   lam --> ssm
+  lam -.logs y métricas.-> cw
+  lam -.trazas.-> xr
   br --> cog
-  repo --> runner
-  runner -->|OIDC + Terraform| region
-  runner <--> st
+  repo --> be
+  repo --> fe
+  be -->|OIDC + Terraform| region
+  be <--> st
+  fe -->|OIDC: página en S3 + invalidar| cf
+  fe -->|lee los outputs| st
 ```
+
+El pipeline de Backend crea y actualiza la infraestructura; el de Frontend solo publica la página en el bucket del frontend y le pide a CloudFront que olvide la copia anterior. Las trazas y las métricas las generan las Lambdas por sí solas, sin que el navegador intervenga.
 
 ---
 
@@ -606,7 +630,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#44](https://github.com/FriendsFinder12/FriendsFinders/issues/44) | Alinear los documentos con la implementación (4 tablas, con Friendships) | docs | 2 |
 | [#45](https://github.com/FriendsFinder12/FriendsFinders/issues/45) | Redactar Wiki de GitHub (presentación del proyecto) | docs | 3 |
 | [#46](https://github.com/FriendsFinder12/FriendsFinders/issues/46) | Generar PDF de la presentación | docs | 1 |
-| [#47](https://github.com/FriendsFinder12/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) (arquitectura con X-Ray, dashboard y pipelines, PR #110 y #111; pipelines en §6.1) | docs | 2 |
+| [#47](https://github.com/FriendsFinder12/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) (arquitectura con X-Ray, dashboard y pipelines, PR #110 y #111; despliegue en §6.1 y §6.2; clases en §3.1 con `Tracing`) | docs | 2 |
 | [#48](https://github.com/FriendsFinder12/FriendsFinders/issues/48) | Demo end-to-end con dos usuarios y retrospectiva | docs | 3 |
 | [#49](https://github.com/FriendsFinder12/FriendsFinders/issues/49) | `terraform destroy` posterior a la entrega (control de costos) | infra | 1 |
 
