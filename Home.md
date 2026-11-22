@@ -280,7 +280,7 @@ WebSocketHandler ..> NearbyFriendEntry
 
 ## 5. Recursos que se van a crear (diagrama de infraestructura)
 
-Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lambda`, `dynamodb`, `cognito`, `frontend`, `frontend-deploy`, `iam`, `ssm`, `s3`, `monitoring`, más `cicd.tf` (OIDC).
+Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lambda`, `dynamodb`, `cognito`, `frontend`, `iam`, `ssm`, `s3`, `monitoring`, más `cicd.tf` (OIDC).
 
 ### 5.1 Diagrama de infraestructura
 
@@ -314,32 +314,53 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 
 ### 6.1 Pipeline de despliegue
 
-Dos ramas de larga vida, dos entornos. `main` no despliega.
+Dos ramas de larga vida, dos entornos y **dos pipelines**: Backend y Frontend. `main` no despliega.
 
 ```mermaid
 flowchart LR
   dev([👩‍💻 Desarrollador]) -->|PR + CI| develop[(rama develop)]
-  develop -->|push| gha_dev
+  develop -->|push| be_dev & fe_dev
   develop -->|PR + CI| production[(rama production)]
-  production -->|push + aprobación| gha_prod
+  production -->|push + aprobación| be_prod & fe_prod
 
-  subgraph gha_dev[Deploy dev · Environment develop]
+  subgraph be_dev[Backend · Dev · Environment develop]
     direction TB
-    a1[type-check + tests + build] --> b1[OIDC → rol de dev]
+    a1[type-check + pruebas con cobertura + build] --> b1[OIDC → rol de dev]
     b1 --> c1[terraform plan + apply<br/>workspace friendsfinders-dev]
   end
 
-  subgraph gha_prod[Deploy production · Environment production]
+  subgraph fe_dev[Frontend · Dev · Environment develop]
     direction TB
-    a2[type-check + tests + build] --> b2[OIDC → rol de prod]
+    d1[pruebas de la página en jsdom] --> e1[OIDC → rol de dev]
+    e1 --> f1[página + configuración → S3<br/>invalidar CloudFront]
+  end
+
+  subgraph be_prod[Backend · Prod · Environment production]
+    direction TB
+    a2[type-check + pruebas con cobertura + build] --> b2[OIDC → rol de prod]
     b2 --> c2[terraform plan + apply<br/>workspace friendsfinders-prod]
   end
 
+  subgraph fe_prod[Frontend · Prod · Environment production]
+    direction TB
+    d2[pruebas de la página en jsdom] --> e2[OIDC → rol de prod]
+    e2 --> f2[página + configuración → S3<br/>invalidar CloudFront]
+  end
+
   c1 --> awsdev[AWS: stack dev]
+  f1 --> awsdev
   c2 --> awsprod[AWS: stack prod]
+  f2 --> awsprod
   c1 <--> hcp[(HCP Terraform<br/>estado + bloqueo)]
   c2 <--> hcp
 ```
+
+| Pipeline | Workflow | Se ejecuta cuando cambian | Qué hace |
+|---|---|---|---|
+| Backend | [`backend.yml`](https://github.com/FriendsFinder12/FriendsFinders/blob/develop/.github/workflows/backend.yml) | `src/`, `terraform/`, el build, las pruebas del backend | Pruebas con umbral de cobertura y build; después `terraform apply` |
+| Frontend | [`frontend.yml`](https://github.com/FriendsFinder12/FriendsFinders/blob/develop/.github/workflows/frontend.yml) | `frontend/`, `scripts/render-frontend.js`, las pruebas del frontend | Pruebas jsdom; después publica la página en S3 y la invalida en CloudFront |
+
+En cada pipeline, un push a `develop` ejecuta el job `Dev` y un push a `production` el job `Prod`, y las pruebas corren antes del job que espera la aprobación: el revisor de producción aprueba con las pruebas ya en verde. La página la publica el pipeline de Frontend, no Terraform: `scripts/render-frontend.js` le añade la configuración del entorno (Cognito, URLs de las APIs) leída de `terraform output`. Como esa configuración la crea el backend, la primera vez que existe un entorno se ejecuta Backend y después Frontend, y si el backend reemplaza el cliente de Cognito o una API, Frontend se ejecuta a mano desde la pestaña Actions.
 
 Cada pull request hacia `develop` o `production` ejecuta además [`ci.yml`](https://github.com/FriendsFinder12/FriendsFinders/blob/develop/.github/workflows/ci.yml): type-check, pruebas, build, `terraform fmt` y `terraform validate`. No ejecuta `terraform plan`, porque necesita el token de HCP y acceso a AWS, que solo tienen los jobs de despliegue. El revisor de `production` aprueba sin ver el plan; lo que llega a producción ya se desplegó antes en dev.
 
@@ -385,7 +406,7 @@ flowchart TB
 
 ## 7. Pruebas unitarias
 
-**Estado actual:** 22 suites y 670 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue. El umbral de cobertura (80 % en `src/utils`, 70 % en el resto) se comprueba con `npm run test:coverage`, que CI ejecuta en cada pull request.
+**Estado actual:** 24 suites y 677 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue (el pipeline de Backend ejecuta las pruebas del backend y el de Frontend las de la página). El umbral de cobertura (80 % en `src/utils`, 70 % en el resto) se comprueba con `npm run test:coverage`, que CI ejecuta en cada pull request.
 
 **Herramientas:** Jest + ts-jest (unitarias), fast-check (propiedades, mínimo 100 ejecuciones), `aws-sdk-client-mock` para los envoltorios de `src/utils`, `jest.mock()` para los handlers y `jsdom` (serie 26) para abrir `frontend/index.html` contra una API simulada.
 
@@ -604,8 +625,9 @@ Issues creados después del plan inicial, con los PR que los resolvieron.
 | [#95](https://github.com/FriendsFinder12/FriendsFinders/issues/95) | OIDC: el rol de despliegue no acepta el `sub` inmutable de GitHub | bug, infra, devops | PR #96 |
 | [#101](https://github.com/FriendsFinder12/FriendsFinders/issues/101) | Trazas con AWS X-Ray en las Lambdas | infra, enhancement | PR #102, #103 |
 | [#104](https://github.com/FriendsFinder12/FriendsFinders/issues/104) | Dashboard de métricas en CloudWatch | infra, enhancement | PR #105, #106 |
+| [#107](https://github.com/FriendsFinder12/FriendsFinders/issues/107) | Pipeline de frontend separado del backend | devops, frontend | PR #108, #109 |
 
-**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 13 más de trabajo posterior.
+**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 14 más de trabajo posterior.
 
 ---
 
