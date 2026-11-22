@@ -268,13 +268,13 @@ WebSocketHandler ..> NearbyFriendEntry
 | Datos | Amazon DynamoDB (4 tablas, *on-demand*, Streams, TTL) |
 | Archivos | Amazon S3 (fotos de perfil, hosting del frontend) + CloudFront (OAC) |
 | Configuración | AWS SSM Parameter Store |
-| Observabilidad | CloudWatch Logs (14 días en dev, 30 en prod) y alarmas de errores por Lambda; en prod, aviso por correo con SNS |
+| Observabilidad | CloudWatch Logs (14 días en dev, 30 en prod) y alarmas de errores por Lambda; en prod, aviso por correo con SNS; trazas con AWS X-Ray |
 | Frontend | HTML + CSS + JavaScript vanilla en un solo archivo, `<canvas>` para el radar |
 | Build | `esbuild` (`scripts/build.js` → `dist/*.zip`) |
 | IaC | Terraform (módulos, `terraform/envs/` por entorno), estado y bloqueo en HCP Terraform (organización `nearbyfriends`, ejecución Local) |
 | CI/CD | GitHub Actions: `ci.yml` en cada PR y despliegue por entorno; OIDC con un rol por entorno (el token de HCP es el único secreto guardado) |
 | Pruebas | Jest + ts-jest (unitarias), fast-check (propiedades, ≥ 100 iteraciones), `aws-sdk-client-mock` y `jsdom` (la página real contra una API simulada) |
-| Contenedores | Docker + Docker Hub (entorno reproducible de desarrollo/CI — ver §8) |
+| Contenedores | Ninguno: las Lambdas se empaquetan como `.zip` (ver §8) |
 
 ---
 
@@ -300,6 +300,7 @@ Todos los recursos se declaran en `terraform/` con módulos: `api-gateway`, `lam
 | CloudFront | 1 distribución + Origin Access Control + política de bucket |
 | SSM | `/nearby-friends/search-radius-miles`, `inactivity-ttl-seconds`, `location-update-interval-seconds`, `max-friends`, `nearby-strangers-limit` |
 | IAM | 3 roles de ejecución con política de mínimo privilegio; un rol de despliegue por entorno, que solo asumen los jobs de su GitHub Environment; un único proveedor OIDC de GitHub por cuenta (lo crea el stack dev) |
+| X-Ray | Tracing activo en las 3 Lambdas: una traza por invocación y un subsegmento por cada llamada a DynamoDB, SSM, S3 o API Gateway. API Gateway no se puede trazar, así que la traza empieza en la Lambda |
 | CloudWatch | 3 *log groups* y 3 alarmas de errores; en prod, un tema SNS con suscripción por correo (secreto `ALARM_EMAIL`) |
 | AWS Budgets | Un presupuesto mensual de 10 USD para toda la cuenta, creado por el stack prod (`terraform/budget.tf`). Avisa por correo, al mismo `ALARM_EMAIL`, al llegar al 50 % y al 100 % del gasto real y cuando se prevé superar el 100 % |
 | Estado de Terraform | HCP Terraform: organización `nearbyfriends`, workspaces `friendsfinders-dev` y `friendsfinders-prod` en modo de ejecución Local. No hay bucket de estado ni tabla de bloqueo |
@@ -355,9 +356,6 @@ flowchart TB
   subgraph hcp[HCP Terraform]
     st[(estado + bloqueo<br/>1 workspace por entorno)]
   end
-  subgraph dh[Docker Hub · propuesto]
-    img[(nearby-friends-dev:latest)]
-  end
   subgraph aws[Cuenta AWS]
     subgraph global[Edge]
       cf[CloudFront]
@@ -378,7 +376,6 @@ flowchart TB
   lam --> ssm
   br --> cog
   repo --> runner
-  img -. imagen de build/test .-> runner
   runner -->|OIDC + Terraform| region
   runner <--> st
 ```
@@ -422,39 +419,11 @@ tests/
 
 ---
 
-## 8. Docker Hub
+## 8. Contenedores (Docker Hub)
 
-**Estado actual:** el repositorio **no contiene** Dockerfile; las Lambdas se empaquetan como `.zip` con esbuild, no como imágenes. Se propone usar Docker para tener un entorno **reproducible** de desarrollo/CI sin cambiar la arquitectura de despliegue.
+**Decisión: descartado.** Las Lambdas se empaquetan como `.zip` con esbuild y se despliegan sin contenedores, y el CI corre en los *runners* de GitHub Actions con Node 20, así que una imagen de Docker no resolvería ningún problema real del proyecto: no habría nada que desplegar ni nada que el CI necesitara de ella. Mantenerla (Dockerfile, publicación en Docker Hub, secretos) añadiría trabajo y superficie sin beneficio. Los issues #37 y #38 se cerraron por esa razón.
 
-**Imagen propuesta:** `<usuario-dockerhub>/nearby-friends-dev`
-
-| Etiqueta | Contenido |
-|---|---|
-| `latest` / `x.y.z` | Node 20 + dependencias npm preinstaladas + Terraform 1.9.8 + AWS CLI |
-| `test` | Igual que la anterior; `CMD ["npm","test"]` para correr las pruebas aisladas |
-
-**Dockerfile propuesto (referencia)**
-
-```dockerfile
-FROM node:20-alpine AS base
-RUN apk add --no-cache bash curl unzip aws-cli \
- && curl -fsSL https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip -o /tmp/tf.zip \
- && unzip /tmp/tf.zip -d /usr/local/bin && rm /tmp/tf.zip
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-CMD ["npm", "test"]
-```
-
-**Flujo**
-
-1. `docker build -t <usuario>/nearby-friends-dev:0.1.0 .`
-2. `docker run --rm <usuario>/nearby-friends-dev:0.1.0` → ejecuta pruebas.
-3. Job de GitHub Actions publica la imagen en Docker Hub al hacer *merge* a `main` (secretos `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN`).
-4. Los integrantes y el CI usan la misma imagen → "funciona en mi máquina" deja de ser un problema.
-
-**Opcional (stretch):** `docker-compose` con DynamoDB Local para pruebas de integración sin tocar AWS.
+Si en el futuro se quisiera, la forma natural sería desplegar las Lambdas como imágenes de contenedor en Amazon ECR, no en Docker Hub.
 
 ---
 
@@ -506,7 +475,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 | 2 | **M2 — Backend** | `websocket-handler` y `rest-handler` completos | Backend |
 | 3 | **M3 — Tiempo real + UI** | `fanout-handler` con Streams; frontend con lista, radar, descubrir, solicitudes y perfil | Backend / Frontend |
 | 4 | **M4 — Calidad** | Suites unitarias y de propiedades; cobertura ≥ 80 % en utilidades | QA / Backend |
-| 5 | **M5 — DevOps** | Entornos dev y prod, estado en HCP, pipeline con pruebas y despliegue por rama (hecho); presupuesto de costos y protección de ramas (hecho); imagen en Docker Hub (pendiente); plantillas descartadas | DevOps |
+| 5 | **M5 — DevOps** | Entornos dev y prod, estado en HCP, pipeline con pruebas y despliegue por rama (hecho); presupuesto de costos y protección de ramas (hecho); Docker descartado (§8); plantillas descartadas | DevOps |
 | 6 | **M6 — Cierre** | Wiki de GitHub, PDF, demo en vivo, retrospectiva | Todos |
 
 **Riesgos y mitigación**
@@ -533,7 +502,7 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 
 **Automatizaciones activas:** issue añadido → *Backlog*; PR vinculado a un issue → *In Review*; PR fusionado o issue cerrado → *Done*. Como los PR hacia `develop` no quedan vinculados al issue, el issue se cierra a mano tras el merge y entonces su tarjeta pasa a *Done*.
 
-**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Quedan pendientes Docker (#37, #38) y el cierre del proyecto (M6).
+**Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Docker se descartó (#37, #38). Queda el cierre del proyecto (M6).
 
 ## 12. Issues
 
@@ -596,8 +565,8 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 
 | # | Título | Etiquetas | Est. |
 |---|---|---|---|
-| [#37](https://github.com/FriendsFinder12/FriendsFinders/issues/37) | Crear `Dockerfile` (Node 20 + Terraform + AWS CLI) | devops | 3 |
-| [#38](https://github.com/FriendsFinder12/FriendsFinders/issues/38) | Publicar imagen en Docker Hub desde GitHub Actions | devops | 3 |
+| [#37](https://github.com/FriendsFinder12/FriendsFinders/issues/37) | Crear `Dockerfile` (Node 20 + Terraform + AWS CLI) (descartado: las Lambdas se despliegan como `.zip`) | devops | 3 |
+| [#38](https://github.com/FriendsFinder12/FriendsFinders/issues/38) | Publicar imagen en Docker Hub desde GitHub Actions (descartado: no hay imagen que publicar) | devops | 3 |
 | [#39](https://github.com/FriendsFinder12/FriendsFinders/issues/39) | Agregar `type-check` y `npm test` al workflow de CI (hecho en `ci.yml`, PR #94) | devops | 2 |
 | [#40](https://github.com/FriendsFinder12/FriendsFinders/issues/40) | Workflow de PR: `terraform fmt`/`validate`/`plan` (`fmt` y `validate` hechos en `ci.yml`; el `plan` en PR se descartó por exigir secretos) | devops, infra | 3 |
 | [#41](https://github.com/FriendsFinder12/FriendsFinders/issues/41) | Configurar protección de las ramas `develop` y `production` (hecho: PR y CI en verde, también para administradores) | devops | 1 |
@@ -632,9 +601,10 @@ Issues creados después del plan inicial, con los PR que los resolvieron.
 | [#91](https://github.com/FriendsFinder12/FriendsFinders/issues/91) | Terraform: estado y bloqueo en HCP Terraform | infra, devops | PR #92 |
 | [#93](https://github.com/FriendsFinder12/FriendsFinders/issues/93) | CI/CD: workflows de CI y despliegue por entorno (fase 3) | infra, devops | PR #94 |
 | [#95](https://github.com/FriendsFinder12/FriendsFinders/issues/95) | OIDC: el rol de despliegue no acepta el `sub` inmutable de GitHub | bug, infra, devops | PR #96 |
+| [#101](https://github.com/FriendsFinder12/FriendsFinders/issues/101) | Trazas con AWS X-Ray en las Lambdas | infra, enhancement | PR de `feat/xray-tracing` |
 
-**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 11 más de trabajo posterior.
+**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 12 más de trabajo posterior.
 
 ---
 
-*Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (Dockerfile y fechas) aún no existen en el repositorio.*
+*Documento generado a partir del estado del repositorio `FriendsFinders` (rama `develop`). Los elementos marcados como "propuesta" (las fechas) aún no están fijados.*
