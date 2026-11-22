@@ -253,7 +253,7 @@ WebSocketHandler ..> NearbyFriendEntry
 | `fanout-handler` | DynamoDB Streams de `Connections` | Ante un cambio de ubicación calcula distancia a cada amigo conectado y envía `location.push` por `PostToConnection`. |
 | `distance` | — | Haversine puro (3958.8 mi) y clasificación "cercano / no cercano". |
 | `validation` | — | Latitud ∈ [-90, 90], longitud ∈ [-180, 180], timestamp obligatorio. |
-| `config` | — | Lee parámetros SSM con valores por defecto. |
+| `config` | — | Lee los cinco parámetros SSM de su entorno a partir de una sola variable, `SSM_PREFIX` (por ejemplo `/nearby-friends-prod`), con valores por defecto si falla. |
 | `dynamo-client` / `s3-client` / `apigw-client` | — | Envoltorios tipados de AWS SDK v3. |
 | `tracing` | — | Envuelve los clientes del SDK con X-Ray para que cada llamada a AWS sea un subsegmento de la traza; no hace nada fuera de Lambda. |
 | `scripts/render-frontend.js` | Pipeline de Frontend | Añade a `frontend/index.html` la configuración del entorno (Cognito, URLs de las APIs) leída de `terraform output`. |
@@ -432,7 +432,7 @@ El pipeline de Backend crea y actualiza la infraestructura; el de Frontend solo 
 
 ## 7. Pruebas unitarias
 
-**Estado actual:** 25 suites y 683 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue (el pipeline de Backend ejecuta las pruebas del backend y el de Frontend las de la página). El umbral de cobertura (80 % en `src/utils`, 70 % en el resto) se comprueba con `npm run test:coverage`, que CI ejecuta en cada pull request. Los porcentajes no se quedan en el log: `scripts/coverage-summary.js` escribe una tabla con el total y cada archivo en el resumen de cada ejecución de `CI` y del pipeline de Backend (también cuando un umbral falla), y el pipeline de Backend guarda el informe HTML como artefacto durante 14 días.
+**Estado actual:** 26 suites y 691 pruebas, todas en verde (`npm test`). AWS nunca se llama desde una prueba. `type-check`, las pruebas y el build corren en cada pull request (`ci.yml`) y antes de cada despliegue (el pipeline de Backend ejecuta las pruebas del backend y el de Frontend las de la página). El umbral de cobertura (80 % en `src/utils`, 70 % en el resto) se comprueba con `npm run test:coverage`, que CI ejecuta en cada pull request. Los porcentajes no se quedan en el log: `scripts/coverage-summary.js` escribe una tabla con el total y cada archivo en el resumen de cada ejecución de `CI` y del pipeline de Backend (también cuando un umbral falla), y el pipeline de Backend guarda el informe HTML como artefacto durante 14 días.
 
 **Herramientas:** Jest + ts-jest (unitarias), fast-check (propiedades, mínimo 100 ejecuciones), `aws-sdk-client-mock` para los envoltorios de `src/utils`, `jest.mock()` para los handlers y `jsdom` (serie 26) para abrir `frontend/index.html` contra una API simulada.
 
@@ -680,8 +680,9 @@ Issues creados después del plan inicial, con los PR que los resolvieron.
 | [#104](https://github.com/FriendsFinder12/FriendsFinders/issues/104) | Dashboard de métricas en CloudWatch | infra, enhancement | PR #105, #106 |
 | [#107](https://github.com/FriendsFinder12/FriendsFinders/issues/107) | Pipeline de frontend separado del backend | devops, frontend | PR #108, #109 |
 | [#114](https://github.com/FriendsFinder12/FriendsFinders/issues/114) | Cobertura de pruebas visible en los workflows | devops, testing | PR #115, #116 |
+| [#123](https://github.com/FriendsFinder12/FriendsFinders/issues/123) | Las Lambdas no leen su configuración de SSM en dev y prod | bug, backend, infra | PR #124, #125 |
 
-**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 15 más de trabajo posterior.
+**Total:** 46 issues planificados (≈ 135 puntos de estimación) y 16 más de trabajo posterior.
 
 ---
 
