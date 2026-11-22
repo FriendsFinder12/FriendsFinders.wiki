@@ -243,6 +243,8 @@ WebSocketHandler ..> NearbyFriendEntry
 | `validation` | — | Latitud ∈ [-90, 90], longitud ∈ [-180, 180], timestamp obligatorio. |
 | `config` | — | Lee parámetros SSM con valores por defecto. |
 | `dynamo-client` / `s3-client` / `apigw-client` | — | Envoltorios tipados de AWS SDK v3. |
+| `tracing` | — | Envuelve los clientes del SDK con X-Ray para que cada llamada a AWS sea un subsegmento de la traza; no hace nada fuera de Lambda. |
+| `scripts/render-frontend.js` | Pipeline de Frontend | Añade a `frontend/index.html` la configuración del entorno (Cognito, URLs de las APIs) leída de `terraform output`. |
 | `frontend/index.html` | Navegador | SPA vanilla: login Cognito, WebSocket, pestañas Friends / Map / Discover / Requests / Profile. |
 
 ### 3.3 Contrato de mensajes WebSocket
@@ -415,7 +417,7 @@ flowchart TB
 ```
 tests/
 ├── unit/        distance, validation, message-utils, config, profile-validation, geo-cells,
-│                dynamo-client, s3-client, apigw-client, api-routes,
+│                dynamo-client, s3-client, apigw-client, tracing, render-frontend, api-routes,
 │                websocket-handler, fanout-handler,
 │                rest-handler.friends / .nearby / .profiles
 ├── property/    distance, validation, message, geo-cells, profile-validation
@@ -431,6 +433,8 @@ tests/
 | `validation` / `profile-validation` | Rechazan latitud o longitud fuera de rango, `NaN`, tipos incorrectos y nombre ausente o demasiado largo. **Propiedad:** aceptan ⇔ valores válidos. |
 | `message-utils` | `parseLocationUpdate` lanza ante JSON inválido; **propiedad:** serializar → parsear devuelve el mensaje original (round-trip). |
 | `geo-cells` | **Propiedad:** todo punto dentro del radio cae en una celda que se consulta. |
+| `tracing` | Fuera de Lambda devuelve el cliente sin tocarlo; dentro de Lambda lo instrumenta con X-Ray. |
+| `render-frontend` | Inyecta la configuración antes de `</head>`, nombra la salida de Terraform que falta y no deja que un valor cierre la etiqueta `<script>`. |
 | `config` | Usa valores por defecto si SSM falla o el parámetro no existe, refresca la caché y valida los valores. |
 | `websocket-handler` | Rechaza token inválido (401); `$connect` guarda `expiresAt = now + TTL`; `location.update` inválido responde 400; `friends.refresh` devuelve solo amigos dentro del radio. |
 | `rest-handler` | 401 sin identidad; exige perfil con nombre; no permite solicitud a sí mismo ni duplicada; respeta `max-friends`; aceptar crea la amistad en ambos sentidos; strangers solo `discoverable` y ≤ límite; ruta desconocida → 404. |
@@ -602,7 +606,7 @@ Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva 
 | [#44](https://github.com/FriendsFinder12/FriendsFinders/issues/44) | Alinear los documentos con la implementación (4 tablas, con Friendships) | docs | 2 |
 | [#45](https://github.com/FriendsFinder12/FriendsFinders/issues/45) | Redactar Wiki de GitHub (presentación del proyecto) | docs | 3 |
 | [#46](https://github.com/FriendsFinder12/FriendsFinders/issues/46) | Generar PDF de la presentación | docs | 1 |
-| [#47](https://github.com/FriendsFinder12/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) | docs | 2 |
+| [#47](https://github.com/FriendsFinder12/FriendsFinders/issues/47) | Actualizar diagramas (arquitectura, clases, deployment) (arquitectura con X-Ray, dashboard y pipelines, PR #110 y #111; pipelines en §6.1) | docs | 2 |
 | [#48](https://github.com/FriendsFinder12/FriendsFinders/issues/48) | Demo end-to-end con dos usuarios y retrospectiva | docs | 3 |
 | [#49](https://github.com/FriendsFinder12/FriendsFinders/issues/49) | `terraform destroy` posterior a la entrega (control de costos) | infra | 1 |
 
