@@ -550,13 +550,36 @@ Duración propuesta: **6 sprints de 1 semana** (ajustable al calendario del curs
 
 **Campos:** `Status`, `Milestone` (M1–M6) y `Labels`. La estimación en puntos va en el cuerpo de cada issue.
 
-**Etiquetas:** `backend`, `frontend`, `infra`, `devops`, `testing`, `docs`, `bug` y `enhancement`.
+**Etiquetas:** `backend`, `frontend`, `infra`, `devops`, `testing`, `docs`, `bug`, `enhancement` y `epic`.
+
+**Jerarquía del trabajo:** épica → historia → tarea.
+
+| Nivel | En GitHub |
+|---|---|
+| Épica (PBI) | Un issue con la etiqueta `epic` por cada hito, M1 a M6 |
+| Historia | Cada issue del hito, enlazado a su épica como *sub-issue*; GitHub muestra la barra de progreso |
+| Tarea | La lista de verificación (`- [ ]`) del cuerpo de la historia, con sus criterios de aceptación |
+
+Cada historia resuelta deja constancia de qué pull requests la resolvieron, en su propio cuerpo o en la tabla de su épica.
 
 **Automatizaciones activas:** issue añadido → *Backlog*; PR vinculado a un issue → *In Review*; PR fusionado o issue cerrado → *Done*. Como los PR hacia `develop` no quedan vinculados al issue, el issue se cierra a mano tras el merge y entonces su tarjeta pasa a *Done*.
 
 **Estado actual:** los issues de M1–M3 están cerrados, junto con la mayor parte de M4 y el trabajo de entornos y CI/CD de M5. Docker se descartó (#37, #38). Queda el cierre del proyecto (M6).
 
 ## 12. Issues
+
+### Épicas
+
+| Épica | Historias | Estado |
+|---|---|---|
+| [#118](https://github.com/FriendsFinder12/FriendsFinders/issues/118) Épica M1 — Base y datos | 11 | completa |
+| [#119](https://github.com/FriendsFinder12/FriendsFinders/issues/119) Épica M2 — Backend | 9 | completa |
+| [#120](https://github.com/FriendsFinder12/FriendsFinders/issues/120) Épica M3 — Tiempo real y frontend | 7 | completa |
+| [#121](https://github.com/FriendsFinder12/FriendsFinders/issues/121) Épica M4 — Calidad | 12 | completa |
+| [#117](https://github.com/FriendsFinder12/FriendsFinders/issues/117) Épica M5 — DevOps | 16 | completa |
+| [#122](https://github.com/FriendsFinder12/FriendsFinders/issues/122) Épica M6 — Cierre | 6 | en curso |
+
+Las historias de M1 a M3 se entregaron en los commits iniciales del repositorio y se registraron como issues después, por eso no tienen un PR propio.
 
 Formato: `#` issue · **título** · etiquetas · estimación. Cada issue lleva criterios de aceptación y se vincula a su PR con `Closes #N`.
 
